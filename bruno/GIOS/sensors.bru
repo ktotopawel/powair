@@ -5,11 +5,26 @@ meta {
 }
 
 get {
-  url: {{giosUrl}}/station/sensors/:stationID
+  url: {{giosUrl}}/station/sensors/:stationId?page=0&size=500
   body: none
   auth: none
 }
 
 params:path {
-  stationID: 114
+  stationId: 814
+}
+
+params:query {
+  page: 0
+  size: 500
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Same call as GiosClient.fetchSensors(stationId). 814 is Katowice, ul. Kossutha, the station in
+  backend/src/test/resources/gios/station-sensors-814.json. The sync reads
+  "Lista stanowisk pomiarowych dla podanej stacji".
 }
