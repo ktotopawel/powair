@@ -46,7 +46,7 @@ public class GiosClient {
         log.info("GIOŚ request {} {}", endpoint, params);
         GiosRawResponse response = restClient.get()
                 .uri(uriTemplate, params)
-                .exchange((request, httpResponse) -> new GiosRawResponse(
+                .exchange((_, httpResponse) -> new GiosRawResponse(
                         endpoint,
                         params,
                         httpResponse.getStatusCode().value(),
