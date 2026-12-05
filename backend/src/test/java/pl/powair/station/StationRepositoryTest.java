@@ -164,6 +164,26 @@ class StationRepositoryTest {
         assertThat(search("czernika", "lodz", "ŚLĄSKIE", false).getTotalElements()).isZero();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"_", "%", "%%", "k_t", "a%a", "\\"})
+    void likeWildcardsInNameSearchAreTreatedAsPlainText(String q) {
+        assertThat(search(q, null, null, true).getTotalElements()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"_", "%", "k_ak"})
+    void likeWildcardsInCityFilterAreTreatedAsPlainText(String city) {
+        assertThat(search(null, city, null, true).getTotalElements()).isZero();
+    }
+
+    @Test
+    void nameWithWildcardCharactersIsFoundByThem() {
+        insertStation("Stacja_testowa 100%", "Gdzieś", "ŚLĄSKIE", true);
+
+        assertThat(names(search("_", null, null, false))).containsExactly("Stacja_testowa 100%");
+        assertThat(names(search("100%", null, null, false))).containsExactly("Stacja_testowa 100%");
+    }
+
     @Test
     void noMatchGivesAnEmptyPage() {
         Page<Station> page = search("nie ma takiej stacji", null, null, false);
