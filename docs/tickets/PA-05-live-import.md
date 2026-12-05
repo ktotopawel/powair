@@ -78,7 +78,7 @@
 - [ ] Tests, all offline:
   - [ ] parsing `data-getData-5376.json`: 63 rows, code `SlKatoKossut-PM10-1g`, newest `2026-10-25 14:00` CET;
   - [ ] time zone: fixed +01:00 in summer and winter;
-  - [ ] a response with a `null` value and one with a duplicated `Data` label (handmade fixtures);
+  - [ ] handmade fixtures (`data-getData-handmade-*.json`): `null` value, duplicated `Data` label, summer timestamp, two different codes, malformed `Data`, empty list;
   - [ ] row-count calculation from the latest stored timestamp, with an injected `Clock` (no data → 72, 1 h ago → 4, 5 days ago → 72);
   - [ ] integration test (Testcontainers + `@MockitoBean GiosClient` serving fixtures, decision 6): two runs give the same `measurements` count, the second returns no ids;
   - [ ] integration test: `API-ERR-100003` for one sensor and a 500 for another: both recorded in Mongo, the rest imported;
@@ -100,6 +100,14 @@
 6. **Integration tests mock `GiosClient`** with `@MockitoBean` (as in `GiosMetadataSyncTest`), returning `GiosRawResponse` built from fixtures; "no call to GIOŚ" is `verifyNoInteractions`. The HTTP side of `fetchCurrentData` is covered by `GiosClientTest` with `MockRestServiceServer`. Reason: `GiosClientConfig` builds its own `RestClient`, so a mock server can't be bound inside the Spring context without changing the config.
 7. **Sensor code update never throws.** `UPDATE sensors SET code = …, averaging = … WHERE id = :id AND code IS NULL AND NOT EXISTS (SELECT 1 FROM sensors WHERE code = :code)`; when it updates 0 rows, find out why (different code already set, or code owned by another sensor) and log it. Reason: a unique violation inside the per-sensor transaction aborts it in Postgres and would roll back the measurements too. One writer thread, so no race.
 8. **Outage counter:** no response and 5xx increment it; any HTTP response below 500 (200, manual 400, other 4xx) resets it to 0, because it proves GIOŚ is answering.
+9. **Package:** everything of the live import (parser, row count, import, writer, scheduler) lives in `pl.powair.gios.live`. The GIOŚ JSON mapping stays in `pl.powair.gios.dto` (`GiosMeasurement`, `GiosMeasurementListResponse`).
+10. **`Data` stays a `String` in the DTO**; the parser converts it with `LocalDateTime.parse(…).atOffset(ZoneOffset.ofHours(1)).toInstant()`, so the time zone is in one visible, tested place.
+11. **Parser output:** `LiveData(String sensorCode, List<LiveRow> rows)`, `LiveRow(Instant measuredAt, BigDecimal value)`, already without nulls and duplicated labels. `sensorCode` is `null` when the list is empty. The writer knows nothing about the GIOŚ format.
+12. **Averaging:** Java enum (`1g`, `24g`) parsed from the code suffix. Unknown suffix: the code is still stored, `averaging` stays NULL, log a warning.
+13. **Row count:** `size = clamp(fullHours(latest → now) + 3, 3, 72)`, hours rounded down (`Duration.toHours`); a zero or negative duration (clock skew) gives 3. No measurement yet: 72.
+14. **Client:** `fetchMetadata` becomes a private `fetch(GiosRateLimiter, endpoint, uri, params)` shared by all calls; `fetchCurrentData` passes the data limiter.
+15. **Logging:** per-request logs of `data/getData` at debug, metadata requests stay at info; the per-run summary is info.
+16. **Malformed response:** an unparsable `Data` or two different `Kod stanowiska` in one response reject the whole response (the parser throws). The sensor counts as failed but doesn't touch the outage counter; the raw response is in Mongo for reprocessing after a fix.
 
 ## Notes and gotchas
 
@@ -112,7 +120,7 @@
 - **Inactive stations** are not polled. Sensors of an active station that are missing from GIOŚ just fail like any other sensor.
 - **The spring DST bug** only shows in late March; the handmade fixture is the only way to test it now.
 - **Transactions:** one small transaction per sensor is enough. Don't wrap the whole run in one transaction, or one bad sensor rolls back everything.
-- **Tests must never call GIOŚ.** There is no `src/test/resources/application.properties` yet; the metadata sync was only safe in tests because its cron is weekly. An hourly cron in a `@SpringBootTest` that happens to run at `:30` would hit GIOŚ, so add that file with `powair.gios.live.enabled=false` (also a CI requirement from PA-04).
+- **Tests must never call GIOŚ.** The metadata sync was only safe in tests because its cron is weekly; an hourly cron in a `@SpringBootTest` that happens to run at `:30` would hit GIOŚ. `src/test/resources/config/application.properties` sets `powair.gios.live.enabled=false`. It must be under `config/`: a `src/test/resources/application.properties` would shadow the main one on the test classpath, while `config/` is loaded on top of it.
 - **`enabled` must not remove the scheduler bean.** Reprocessing has to work with the live import off (acceptance criteria), so don't put `@ConditionalOnProperty(live.enabled)` on the class that also owns reprocessing; let `enabled` gate only the cron and `run-on-startup`.
 - **One query for the sensor list.** Fetch the sensors to poll together with their `max(measured_at)` in one query (LEFT JOIN + GROUP BY; the unique index on `(sensor_id, measured_at)` makes it cheap), not one query per sensor.
 - **`@Transactional` needs a proxy.** The per-sensor write must be a public method on another bean (like `GiosMetadataWriter`); calling it from inside the same class silently runs without a transaction.

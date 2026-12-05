@@ -1,0 +1,25 @@
+{
+  "Lista danych pomiarowych": [
+    {
+      "Kod stanowiska": "SlKatoKossut-PM10-1g",
+      "Data": "2026-03-29 04:00:00",
+      "Wartość": 22.3
+    },
+    {
+      "Kod stanowiska": "SlKatoKossut-PM10-1g",
+      "Data": "2026-03-29 03:00:00",
+      "Wartość": 19.2
+    },
+    {
+      "Kod stanowiska": "SlKatoKossut-PM10-1g",
+      "Data": "2026-03-29 03:00:00",
+      "Wartość": 20.0
+    },
+    {
+      "Kod stanowiska": "SlKatoKossut-PM10-1g",
+      "Data": "2026-03-29 01:00:00",
+      "Wartość": 20.4
+    }
+  ],
+  "totalPages": 1
+}

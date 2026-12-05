@@ -32,7 +32,9 @@ public class GiosClientConfig {
                 .build();
         GiosRateLimiter metadataRateLimiter =
                 GiosRateLimiter.system(properties.metadataMinInterval());
+        GiosRateLimiter dataRateLimiter =
+                GiosRateLimiter.system(properties.dataMinInterval());
 
-        return new GiosClient(restClient, metadataRateLimiter, clock);
+        return new GiosClient(restClient, metadataRateLimiter, dataRateLimiter, clock);
     }
 }

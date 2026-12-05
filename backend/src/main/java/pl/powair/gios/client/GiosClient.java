@@ -1,6 +1,7 @@
 package pl.powair.gios.client;
 
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.event.Level;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
@@ -18,11 +19,16 @@ public class GiosClient {
 
     private final RestClient restClient;
     private final GiosRateLimiter metadataRateLimiter;
+    private final GiosRateLimiter dataRateLimiter;
     private final Clock clock;
 
-    public GiosClient(RestClient restClient, GiosRateLimiter metadataRateLimiter, Clock clock) {
+    public GiosClient(RestClient restClient,
+                      GiosRateLimiter metadataRateLimiter,
+                      GiosRateLimiter dataRateLimiter,
+                      Clock clock) {
         this.restClient = restClient;
         this.metadataRateLimiter = metadataRateLimiter;
+        this.dataRateLimiter = dataRateLimiter;
         this.clock = clock;
     }
 
@@ -30,7 +36,8 @@ public class GiosClient {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("page", page);
         params.put("size", PAGE_SIZE);
-        return fetchMetadata("station/findAll", "/station/findAll?page={page}&size={size}", params);
+        return fetch(metadataRateLimiter, Level.INFO,
+                "station/findAll", "/station/findAll?page={page}&size={size}", params);
     }
 
     public GiosRawResponse fetchSensors(int stationId, int page) {
@@ -38,13 +45,23 @@ public class GiosClient {
         params.put("stationId", stationId);
         params.put("page", page);
         params.put("size", PAGE_SIZE);
-        return fetchMetadata("station/sensors", "/station/sensors/{stationId}?page={page}&size={size}", params);
+        return fetch(metadataRateLimiter, Level.INFO,
+                "station/sensors", "/station/sensors/{stationId}?page={page}&size={size}", params);
     }
 
-    private GiosRawResponse fetchMetadata(String endpoint, String uriTemplate, Map<String, Object> params) {
-        metadataRateLimiter.acquire();
+    public GiosRawResponse fetchCurrentData(int sensorId, int size) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("sensorId", sensorId);
+        params.put("size", size);
+        return fetch(dataRateLimiter, Level.DEBUG,
+                "data/getData", "/data/getData/{sensorId}?size={size}", params);
+    }
+
+    private GiosRawResponse fetch(GiosRateLimiter rateLimiter, Level logLevel,
+                                  String endpoint, String uriTemplate, Map<String, Object> params) {
+        rateLimiter.acquire();
         Instant sentAt = clock.instant();
-        log.info("GIOŚ request {} {}", endpoint, params);
+        log.atLevel(logLevel).log("GIOŚ request {} {}", endpoint, params);
         GiosRawResponse response;
         try {
             response = restClient.get()
@@ -58,7 +75,7 @@ public class GiosClient {
         } catch (ResourceAccessException e) {
             response = GiosRawResponse.noResponse(endpoint, params, e.getMessage(), clock.instant());
         }
-        log.info("GIOŚ response {} {}: {} in {} ms", endpoint, params,
+        log.atLevel(logLevel).log("GIOŚ response {} {}: {} in {} ms", endpoint, params,
                 response.isSuccess() ? "HTTP " + response.httpStatus() : response.describeFailure(),
                 Duration.between(sentAt, response.fetchedAt()).toMillis());
         return response;
