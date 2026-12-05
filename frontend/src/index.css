@@ -1,1 +1,34 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next';
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-haze: #edf1f0;
+  --color-paper: #fbfcfc;
+  --color-ink: #172126;
+  --color-muted: #55646a;
+  --color-rule: #cbd5d3;
+  --color-spruce: #0e5a55;
+  --color-spruce-dark: #0a4440;
+  --color-spruce-soft: #dcebe8;
+  --color-ochre: #6e510f;
+  --color-ochre-soft: #f2e6c4;
+  --color-alert: #8f2a25;
+  --color-alert-soft: #f6e0dc;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-haze font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-spruce);
+    outline-offset: 2px;
+  }
+}
