@@ -1,5 +1,7 @@
 # PowAir
 
+[![CI](https://github.com/ktotopawel/powair/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ktotopawel/powair/actions/workflows/ci.yml)
+
 Browse Polish air quality data from GIOŚ: stations, current readings, history charts and personal threshold alerts.
 
 Data source: [GIOŚ](https://powietrze.gios.gov.pl/) (Główny Inspektorat Ochrony Środowiska).
