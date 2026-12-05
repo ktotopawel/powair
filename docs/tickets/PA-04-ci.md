@@ -38,7 +38,7 @@ Nothing checks a pull request today except the Claude review. `./mvnw test`, `np
 - CD of any kind: no image push, no deployment (decided, there is no server).
 - Frontend unit tests or a test runner (Vitest etc.); the frontend check is lint plus type-checked build (decided).
 - Building the Docker images in CI.
-- Changes to the two Claude workflows (`claude.yml`, `claude-code-review.yml`).
+- Changes to `claude.yml` (the `@claude` mention workflow).
 - Coverage reports, static analysis services, dependency bots.
 
 ## Acceptance criteria
@@ -62,6 +62,7 @@ Nothing checks a pull request today except the Claude review. `./mvnw test`, `np
 3. **Merge gate:** `backend` and `frontend` are required status checks on `main`.
 4. **Config without `.env`:** non-secret names (database names) get defaults in `application.properties`; secrets don't. Rejected: a test-only override (every new test base would have to remember it) and copying `.env.example` in CI (a fresh local clone would still fail).
 5. **Lint warnings fail the build:** `npm run lint` is `oxlint --deny-warnings`, locally and in CI. Without it oxlint exits 0 on warnings and only `react/rules-of-hooks` (configured as `error`) would block a merge.
+6. **Claude review runs only after green CI:** the review moved from `claude-code-review.yml` into `ci.yml` as job `claude-review` with `needs: [backend, frontend]`, pull requests only. A red check or a newer push (concurrency) means no review and no tokens spent. Rejected: `workflow_run`, which runs in the context of `main`, needs the PR number dug out by hand and is not cancelled by a newer push. The review job is not a required check.
 
 ## Notes and gotchas
 
