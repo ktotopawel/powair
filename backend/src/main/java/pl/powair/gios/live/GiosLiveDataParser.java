@@ -57,6 +57,9 @@ public class GiosLiveDataParser {
     }
 
     private List<GiosMeasurement> readMeasurements(String body) {
+        if (body == null) {
+            throw new GiosDataFormatException("GIOŚ data response has no body");
+        }
         GiosMeasurementListResponse response;
         try {
             response = jsonMapper.readValue(body, GiosMeasurementListResponse.class);

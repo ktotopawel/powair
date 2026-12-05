@@ -36,6 +36,19 @@ class GiosLiveDataParserTest {
     }
 
     @Test
+    void givesSameResultAfterRoundTripThroughMongoBson() throws IOException {
+        String original = fixture("data-getData-5376.json");
+        String throughBson = org.bson.Document.parse(original).toJson();
+
+        LiveData direct = parser.parse(original);
+        LiveData fromMongo = parser.parse(throughBson);
+
+        assertThat(fromMongo).isEqualTo(direct);
+        assertThat(fromMongo.rows()).extracting(row -> row.value().toPlainString())
+                .containsExactlyElementsOf(direct.rows().stream().map(row -> row.value().toPlainString()).toList());
+    }
+
+    @Test
     void usesFixedOffsetInWinter() {
         assertThat(GiosLiveDataParser.toInstant("2026-01-15 14:00:00")).isEqualTo(Instant.parse("2026-01-15T13:00:00Z"));
     }

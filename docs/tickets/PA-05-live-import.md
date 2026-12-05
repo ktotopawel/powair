@@ -108,6 +108,9 @@
 14. **Client:** `fetchMetadata` becomes a private `fetch(GiosRateLimiter, endpoint, uri, params)` shared by all calls; `fetchCurrentData` passes the data limiter.
 15. **Logging:** per-request logs of `data/getData` at debug, metadata requests stay at info; the per-run summary is info.
 16. **Malformed response:** an unparsable `Data` or two different `Kod stanowiska` in one response reject the whole response (the parser throws). The sensor counts as failed but doesn't touch the outage counter; the raw response is in Mongo for reprocessing after a fix.
+17. **Scheduler:** one `GiosLiveImportScheduler`, always created (no `@ConditionalOnProperty`). The hourly and startup triggers return early when `enabled=false`; reprocessing (session 3) hooks into the same class and the same "already running" guard. Rows are inserted one by one; run counters are local variables of `run()`.
+18. **Data flow is API → Mongo → Postgres.** Each response is saved to `gios_raw_responses`, read back by its id, and only the stored document is parsed (`payload.toJson()`) and written to Postgres. The hourly import and reprocessing therefore share one method (`GiosLiveImport.process(document, sensor, sourceId)`), and the BSON round trip runs every hour instead of only during reprocessing (covered by a parser test).
+19. **MongoDB failure aborts the run.** If saving or reading back a raw response fails, the run stops with `RAW_STORE_FAILED`; the next run catches up through the row-count window. Postgres never holds a measurement that has no raw copy in Mongo.
 
 ## Notes and gotchas
 
@@ -128,6 +131,14 @@
 - **Stored payload is BSON, not the original string.** `GiosRawResponseStore` saves `Document.parse(body)`, so `Wartość` is stored as a BSON double. Feed `payload.toJson()` into the same parser and check in a test that `6.7` comes back as exactly `6.7`. The GIOŚ sensor id comes from `params.sensorId`; map it to the internal sensor id and skip (log) sensors no longer in the database.
 - **Log level.** Per-request logs for `data/getData` go to debug; 1400 INFO lines an hour drown everything else. The per-run summary (scope item 12) stays at INFO.
 - **Startup order:** the metadata sync (PA-01) creates the sensors. On an empty database the live import has nothing to do until the first sync has run; that's fine, log "0 sensors".
+
+## Session 2 check (2026-12-05, Śląskie, 206 sensors)
+
+- First run: 206 asked, 7660 rows inserted, 87 manual skipped, 0 failed, 21 s; 119 sensors got `code` and `averaging = 1g`; every request has a Mongo document (119 × 200, 87 × 400).
+- Time zone: GIOŚ `2026-12-05 16:00:00` stored as `15:00:00+00`.
+- Second run straight after: 0 rows inserted; `size` was 3 for 109 sensors, 4 for 8, 20 for 2 sensors whose data stopped 17 h earlier, and 72 for the 87 manual sensors (they never get measurements, so the window never shrinks; the 400 is cheap).
+- Three stored values are 0: GIOŚ really sent `0` (NO at night, `SlCzestoBacz-NO-1g`), no `null` was stored.
+- **CO in the API is µg/m³**: values 332–573 for Śląskie in December. To be written into `docs/gios.md` (decision 2 there).
 
 ## Definition of Done
 

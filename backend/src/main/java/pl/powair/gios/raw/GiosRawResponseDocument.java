@@ -18,4 +18,16 @@ public record GiosRawResponseDocument(
         String rawBody,
         String error
 ) {
+
+    public String bodyAsJson() {
+        return payload != null ? payload.toJson() : rawBody;
+    }
+
+    public boolean isSuccess() {
+        return httpStatus != null && httpStatus >= 200 && httpStatus < 300;
+    }
+
+    public String describeFailure() {
+        return httpStatus == null ? "no response (" + error + ")" : "HTTP " + httpStatus;
+    }
 }

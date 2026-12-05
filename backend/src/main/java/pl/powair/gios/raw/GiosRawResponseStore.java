@@ -7,13 +7,15 @@ import org.bson.json.JsonParseException;
 import org.springframework.stereotype.Component;
 import pl.powair.gios.client.GiosRawResponse;
 
+import java.util.Optional;
+
 
 @Component
 @RequiredArgsConstructor
 public class GiosRawResponseStore {
     private final GiosRawResponseRepository repository;
 
-    public void save(GiosRawResponse raw, String importRunId) {
+    public GiosRawResponseDocument save(GiosRawResponse raw, String importRunId) {
         Document payload = null;
         String rawBody = null;
         if (raw.body() != null) {
@@ -24,7 +26,7 @@ public class GiosRawResponseStore {
             }
         }
 
-        repository.save(new GiosRawResponseDocument(
+        return repository.save(new GiosRawResponseDocument(
                 null,
                 raw.endpoint(),
                 raw.params(),
@@ -35,5 +37,9 @@ public class GiosRawResponseStore {
                 rawBody,
                 raw.error()
         ));
+    }
+
+    public Optional<GiosRawResponseDocument> findById(String id) {
+        return repository.findById(id);
     }
 }
