@@ -14,3 +14,13 @@ params:query {
   page: 0
   size: 500
 }
+
+assert {
+  res.status: eq 200
+  res.body.totalPages: eq 1
+}
+
+docs {
+  Same call as GiosClient.fetchStations(0). The metadata sync reads "Lista stacji pomiarowych"
+  and follows pages until totalPages.
+}

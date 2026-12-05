@@ -4,6 +4,8 @@ meta {
 }
 
 docs {
-  Public GIOŚ API, no key. Polish JSON-LD keys, paginated (page, size; max 500).
-  getData is Europe/Warsaw local time; archival data is fixed UTC+01:00.
+  Public GIOŚ API, no key. Polish JSON-LD keys, paginated with 0-based page and size (max 500).
+  Use totalPages to stop paging; links.next is always present.
+  All timestamps are fixed CET (UTC+01:00), also in summer. Details in docs/gios.md.
+  Metadata and archival endpoints allow 2 requests/min; the metadata sync waits 30 s between calls.
 }
