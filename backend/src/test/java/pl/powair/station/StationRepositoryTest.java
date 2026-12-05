@@ -229,9 +229,14 @@ class StationRepositoryTest {
     }
 
     @Test
-    void activeVoivodeshipsAreDistinctNonNullAndInPolishOrder() {
-        assertThat(repository.findActiveVoivodeships())
-                .containsExactly("DOLNOŚLĄSKIE", "ŁÓDZKIE", "MAŁOPOLSKIE", "ŚLĄSKIE");
+    void voivodeshipsAreDistinctNonNullAndInPolishOrder() {
+        assertThat(repository.findVoivodeships())
+                .containsExactly("DOLNOŚLĄSKIE", "ŁÓDZKIE", "MAŁOPOLSKIE", "PODLASKIE", "ŚLĄSKIE");
+    }
+
+    @Test
+    void voivodeshipWithOnlyInactiveStationsIsIncluded() {
+        assertThat(repository.findVoivodeships()).contains("PODLASKIE");
     }
 
     private Page<Station> search(String q, String city, String voivodeship, boolean includeInactive) {

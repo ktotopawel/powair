@@ -43,7 +43,7 @@ PA-01 filled `stations`, `pollutants` and `sensors`, but nothing shows them yet.
    - `pollutants` are the distinct pollutants of the station's sensors, sorted by code.
    - Works for inactive stations too (their history stays reachable for F3).
    - Unknown id: `404` as `ProblemDetail`.
-4. **`GET /api/stations/voivodeships`**: the distinct voivodeships of active stations, sorted, as a plain JSON array of strings. Feeds the filter dropdown.
+4. **`GET /api/stations/voivodeships`**: the distinct voivodeships of all stations (inactive included, so the filter works with "show inactive"), sorted, as a plain JSON array of strings. Feeds the filter dropdown.
 5. **Errors and validation.** Invalid parameters (`size=0`, `page=-1`, non-numeric id) return `400` as `ProblemDetail` through Bean Validation. No stack traces in responses.
 6. **Security.** Add the first `SecurityFilterChain`: `GET /api/stations/**`, `/actuator/health` and the OpenAPI/Swagger paths are public. Everything else stays authenticated (F4 builds on it).
 7. **OpenAPI.** springdoc generates the spec and Swagger UI for these endpoints.

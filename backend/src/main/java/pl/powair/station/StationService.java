@@ -37,7 +37,7 @@ public class StationService {
     }
 
     public List<String> voivodeships() {
-        return stations.findActiveVoivodeships();
+        return stations.findVoivodeships();
     }
 
     private static String blankToNull(String value) {

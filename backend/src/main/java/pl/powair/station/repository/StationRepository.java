@@ -34,8 +34,8 @@ public interface StationRepository extends JpaRepository<Station, Integer> {
     @Query(value = """
             SELECT DISTINCT voivodeship
             FROM stations
-            WHERE is_active AND voivodeship IS NOT NULL
+            WHERE voivodeship IS NOT NULL
             ORDER BY voivodeship
             """, nativeQuery = true)
-    List<String> findActiveVoivodeships();
+    List<String> findVoivodeships();
 }
