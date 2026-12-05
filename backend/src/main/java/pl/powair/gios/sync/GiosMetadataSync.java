@@ -94,7 +94,7 @@ public class GiosMetadataSync {
             GiosRawResponse raw = client.fetchStations(page);
             rawStore.save(raw, importRunId);
             if (!raw.isSuccess()) {
-                throw new IllegalStateException("station/findAll page " + page + " returned HTTP " + raw.httpStatus());
+                throw new IllegalStateException("station/findAll page " + page + ": " + raw.describeFailure());
             }
             GiosStationListResponse response = jsonMapper.readValue(raw.body(), GiosStationListResponse.class);
             stations.addAll(response.stations());
@@ -123,13 +123,33 @@ public class GiosMetadataSync {
 
     private boolean syncSensors(GiosStation station, String importRunId) {
         try {
-            GiosRawResponse raw = client.fetchSensors(station.id());
-            rawStore.save(raw, importRunId);
-            if (!raw.isSuccess()) {
-                log.warn("station/sensors/{} returned HTTP {}, skipping station", station.id(), raw.httpStatus());
+            List<GiosSensor> sensors = new ArrayList<>();
+            int page = 0;
+            int totalPages;
+            do {
+                GiosRawResponse raw = client.fetchSensors(station.id(), page);
+                rawStore.save(raw, importRunId);
+                if (!raw.isSuccess()) {
+                    log.warn("station/sensors/{} page {}: {}, skipping station", station.id(), page, raw.describeFailure());
+                    return false;
+                }
+                GiosSensorListResponse response = jsonMapper.readValue(raw.body(), GiosSensorListResponse.class);
+                sensors.addAll(response.sensors());
+                totalPages = response.totalPages();
+                page++;
+            } while (page < totalPages);
+
+            List<Integer> foreignStations = sensors.stream()
+                    .map(GiosSensor::stationId)
+                    .filter(stationId -> stationId != station.id())
+                    .distinct()
+                    .toList();
+            if (!foreignStations.isEmpty()) {
+                log.warn("station/sensors/{} returned sensors of other stations {}, skipping station",
+                        station.id(), foreignStations);
                 return false;
             }
-            List<GiosSensor> sensors = jsonMapper.readValue(raw.body(), GiosSensorListResponse.class).sensors();
+
             writer.upsertPollutants(sensors);
             writer.upsertSensors(sensors);
             return true;
@@ -138,4 +158,5 @@ public class GiosMetadataSync {
             return false;
         }
     }
+
 }

@@ -1,6 +1,8 @@
 package pl.powair.gios.sync;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
@@ -106,6 +108,16 @@ class GiosMetadataWriterTest {
         writer.upsertStation(station(814, "Katowice", "ul. Kossutha 6"));
 
         assertThatThrownBy(() -> writer.upsertStation(station(999999, "Katowice (new)", "ul. Kossutha 6")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"91", "-90.5", "1000"})
+    void stationWithLatitudeOutsideTheAllowedRangeFails(String latitude) {
+        GiosStation station = new GiosStation(814, "SlKatoKossut", "Katowice", new BigDecimal(latitude),
+                new BigDecimal("18.975028"), "Katowice", "ŚLĄSKIE", null);
+
+        assertThatThrownBy(() -> writer.upsertStation(station))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

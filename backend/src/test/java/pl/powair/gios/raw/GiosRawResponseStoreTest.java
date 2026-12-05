@@ -97,6 +97,22 @@ class GiosRawResponseStoreTest {
         assertThat(saved.rawBody()).isEmpty();
     }
 
+    @Test
+    void savesCallWithoutResponseWithItsError() {
+        Map<String, Object> params = Map.of("stationId", 814, "page", 0, "size", 500);
+        GiosRawResponse raw = GiosRawResponse.noResponse("station/sensors", params, "Read timed out", FETCHED_AT);
+
+        assertThatNoException().isThrownBy(() -> store.save(raw, "run-1"));
+
+        GiosRawResponseDocument saved = captureSaved();
+        assertThat(saved.httpStatus()).isNull();
+        assertThat(saved.payload()).isNull();
+        assertThat(saved.rawBody()).isNull();
+        assertThat(saved.error()).isEqualTo("Read timed out");
+        assertThat(saved.params()).isEqualTo(params);
+        assertThat(saved.importRunId()).isEqualTo("run-1");
+    }
+
     private GiosRawResponseDocument captureSaved() {
         ArgumentCaptor<GiosRawResponseDocument> captor = ArgumentCaptor.forClass(GiosRawResponseDocument.class);
         verify(repository).save(captor.capture());

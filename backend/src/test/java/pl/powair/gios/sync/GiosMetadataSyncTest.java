@@ -16,6 +16,7 @@ import pl.powair.gios.dto.GiosStationListResponse;
 import pl.powair.gios.raw.GiosRawResponseDocument;
 import pl.powair.gios.raw.GiosRawResponseRepository;
 import pl.powair.gios.raw.GiosRawResponseStore;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -72,7 +73,7 @@ class GiosMetadataSyncTest {
         sensors814Json = resource("/gios/station-sensors-814.json");
 
         when(client.fetchStations(0)).thenReturn(ok("station/findAll", Map.of("page", 0), stationsJson));
-        when(client.fetchSensors(anyInt())).thenAnswer(invocation -> {
+        when(client.fetchSensors(anyInt(), anyInt())).thenAnswer(invocation -> {
             int stationId = invocation.getArgument(0);
             String body = stationId == KATOWICE_KOSSUTHA ? sensors814Json : EMPTY_SENSORS;
             return ok("station/sensors", Map.of("stationId", stationId), body);
@@ -115,7 +116,7 @@ class GiosMetadataSyncTest {
         assertThat(jdbc.sql("SELECT name FROM stations WHERE code = 'SlKatoKossut'")
                 .query(String.class)
                 .single()).isEqualTo("Katowice, old station");
-        verify(client, never()).fetchSensors(KATOWICE_KOSSUTHA);
+        verify(client, never()).fetchSensors(KATOWICE_KOSSUTHA, 0);
     }
 
     @Test
@@ -141,7 +142,7 @@ class GiosMetadataSyncTest {
     @Test
     void serverErrorForOneStationIsRecordedAndOthersContinue() {
         int failingStation = firstStationOtherThan814();
-        when(client.fetchSensors(failingStation))
+        when(client.fetchSensors(failingStation, 0))
                 .thenReturn(response("station/sensors", Map.of("stationId", failingStation), 500, "Internal Server Error"));
 
         SyncResult result = sync.run();
@@ -160,9 +161,30 @@ class GiosMetadataSyncTest {
     }
 
     @Test
-    void timeoutForOneStationDoesNotStopTheRun() {
+    void timeoutForOneStationIsRecordedAndOthersContinue() {
         int failingStation = firstStationOtherThan814();
-        when(client.fetchSensors(failingStation)).thenThrow(new ResourceAccessException("Read timed out"));
+        when(client.fetchSensors(failingStation, 0)).thenReturn(GiosRawResponse.noResponse(
+                "station/sensors", Map.of("stationId", failingStation, "page", 0), "Read timed out", Instant.now()));
+
+        SyncResult result = sync.run();
+
+        assertThat(result.sensorStationsFailed()).isEqualTo(1);
+        assertThat(result.sensorStationsOk()).isEqualTo(286);
+        assertThat(count("sensors")).isEqualTo(20);
+        assertThat(rawRepository.findAll())
+                .filteredOn(document -> document.httpStatus() == null)
+                .singleElement()
+                .satisfies(document -> {
+                    assertThat(document.error()).isEqualTo("Read timed out");
+                    assertThat(document.params()).containsEntry("stationId", failingStation);
+                    assertThat(document.importRunId()).isEqualTo(result.importRunId());
+                });
+    }
+
+    @Test
+    void unexpectedClientExceptionForOneStationDoesNotStopTheRun() {
+        int failingStation = firstStationOtherThan814();
+        when(client.fetchSensors(failingStation, 0)).thenThrow(new ResourceAccessException("Connection reset"));
 
         SyncResult result = sync.run();
 
@@ -172,9 +194,46 @@ class GiosMetadataSyncTest {
     }
 
     @Test
+    void followsSensorPagesUntilTotalPages() {
+        JsonNode sensors = jsonMapper.readTree(sensors814Json).get("Lista stanowisk pomiarowych dla podanej stacji");
+        List<JsonNode> all = sensors.valueStream().toList();
+        when(client.fetchSensors(KATOWICE_KOSSUTHA, 0)).thenReturn(ok("station/sensors",
+                Map.of("stationId", KATOWICE_KOSSUTHA, "page", 0), sensorPage(all.subList(0, 12), 2)));
+        when(client.fetchSensors(KATOWICE_KOSSUTHA, 1)).thenReturn(ok("station/sensors",
+                Map.of("stationId", KATOWICE_KOSSUTHA, "page", 1), sensorPage(all.subList(12, all.size()), 2)));
+
+        SyncResult result = sync.run();
+
+        assertThat(result.sensorStationsFailed()).isZero();
+        assertThat(count("sensors")).isEqualTo(20);
+        assertThat(count("pollutants")).isEqualTo(18);
+        verify(client).fetchSensors(KATOWICE_KOSSUTHA, 1);
+    }
+
+    @Test
+    void sensorsOfAnotherStationAreRejected() {
+        int otherStation = firstStationOtherThan814();
+        when(client.fetchSensors(otherStation, 0)).thenReturn(ok("station/sensors",
+                Map.of("stationId", otherStation, "page", 0), sensors814Json));
+
+        SyncResult result = sync.run();
+
+        assertThat(result.sensorStationsFailed()).isEqualTo(1);
+        assertThat(result.sensorStationsOk()).isEqualTo(286);
+        assertThat(count("sensors")).isEqualTo(20);
+        assertThat(jdbc.sql("""
+                        SELECT count(*) FROM sensors se JOIN stations st ON st.id = se.station_id
+                        WHERE st.external_id = :id
+                        """)
+                .param("id", KATOWICE_KOSSUTHA)
+                .query(Integer.class)
+                .single()).isEqualTo(20);
+    }
+
+    @Test
     void interruptStopsTheRunInsteadOfFailingEveryStation() {
         int interruptedStation = firstStationOtherThan814();
-        when(client.fetchSensors(interruptedStation)).thenAnswer(_ -> {
+        when(client.fetchSensors(interruptedStation, 0)).thenAnswer(_ -> {
             Thread.currentThread().interrupt();
             throw new ResourceAccessException("Request was interrupted");
         });
@@ -186,7 +245,7 @@ class GiosMetadataSyncTest {
         assertThat(result.cancelled()).isTrue();
         assertThat(result.sensorStationsFailed()).isEqualTo(1);
         assertThat(result.sensorStationsOk() + result.sensorStationsFailed()).isLessThan(287);
-        verify(client, times(result.sensorStationsOk() + 1)).fetchSensors(anyInt());
+        verify(client, times(result.sensorStationsOk() + 1)).fetchSensors(anyInt(), anyInt());
     }
 
     @Test
@@ -203,7 +262,7 @@ class GiosMetadataSyncTest {
                 .filteredOn(document -> document.importRunId().equals(result.importRunId()))
                 .singleElement()
                 .satisfies(document -> assertThat(document.httpStatus()).isEqualTo(503));
-        verify(client, times(287)).fetchSensors(anyInt());
+        verify(client, times(287)).fetchSensors(anyInt(), anyInt());
     }
 
     @Test
@@ -214,11 +273,11 @@ class GiosMetadataSyncTest {
 
         assertThat(result.aborted()).isTrue();
         assertThat(count("stations")).isZero();
-        verify(client, never()).fetchSensors(anyInt());
+        verify(client, never()).fetchSensors(anyInt(), anyInt());
     }
 
     @Test
-    void followsStationPagesUntilTotalPages() throws IOException {
+    void followsStationPagesUntilTotalPages() {
         List<GiosStation> all = parseStations();
         when(client.fetchStations(0)).thenReturn(ok("station/findAll", Map.of("page", 0), stationPage(all.subList(0, 200), 2)));
         when(client.fetchStations(1)).thenReturn(ok("station/findAll", Map.of("page", 1), stationPage(all.subList(200, all.size()), 2)));
@@ -238,8 +297,8 @@ class GiosMetadataSyncTest {
 
         assertThat(count("stations")).isEqualTo(287);
         assertThat(result.sensorStationsOk()).isEqualTo((int) slaskieStations);
-        verify(client, times((int) slaskieStations)).fetchSensors(anyInt());
-        verify(client).fetchSensors(KATOWICE_KOSSUTHA);
+        verify(client, times((int) slaskieStations)).fetchSensors(anyInt(), anyInt());
+        verify(client).fetchSensors(KATOWICE_KOSSUTHA, 0);
     }
 
     private int firstStationOtherThan814() {
@@ -260,6 +319,11 @@ class GiosMetadataSyncTest {
                 .filter(node -> stations.stream().anyMatch(station -> station.id() == node.get("Identyfikator stacji").asInt()))
                 .toList());
         return "{\"Lista stacji pomiarowych\":" + list + ",\"totalPages\":" + totalPages + "}";
+    }
+
+    private String sensorPage(List<JsonNode> sensors, int totalPages) {
+        return "{\"Lista stanowisk pomiarowych dla podanej stacji\":" + jsonMapper.writeValueAsString(sensors)
+                + ",\"totalPages\":" + totalPages + "}";
     }
 
     private int count(String table) {

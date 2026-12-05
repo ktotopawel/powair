@@ -11,10 +11,11 @@ public record GiosRawResponseDocument(
         @Id String id,
         String endpoint,
         Map<String, Object> params,
-        int httpStatus,
+        Integer httpStatus,
         Instant fetchedAt,
         String importRunId,
         org.bson.Document payload,
-        String rawBody
+        String rawBody,
+        String error
 ) {
 }

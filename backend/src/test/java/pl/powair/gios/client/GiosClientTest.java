@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.net.SocketTimeoutException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,6 +19,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -61,7 +63,7 @@ class GiosClientTest {
         server.expect(requestTo(BASE_URL + "/station/sensors/814?page=0&size=500"))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
-        GiosRawResponse response = client.fetchSensors(814);
+        GiosRawResponse response = client.fetchSensors(814, 0);
 
         server.verify();
         assertThat(response.endpoint()).isEqualTo("station/sensors");
@@ -73,11 +75,39 @@ class GiosClientTest {
         server.expect(requestTo(BASE_URL + "/station/sensors/1?page=0&size=500"))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR).body("upstream down"));
 
-        GiosRawResponse response = client.fetchSensors(1);
+        GiosRawResponse response = client.fetchSensors(1, 0);
 
         assertThat(response.httpStatus()).isEqualTo(500);
         assertThat(response.isSuccess()).isFalse();
         assertThat(response.body()).isEqualTo("upstream down");
+    }
+
+    @Test
+    void requestsTheGivenSensorPage() {
+        server.expect(requestTo(BASE_URL + "/station/sensors/814?page=1&size=500"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        GiosRawResponse response = client.fetchSensors(814, 1);
+
+        server.verify();
+        assertThat(response.params()).containsEntry("page", 1);
+    }
+
+    @Test
+    void returnsRecordWithoutStatusWhenNoResponseArrives() {
+        server.expect(requestTo(BASE_URL + "/station/sensors/814?page=0&size=500"))
+                .andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+        GiosRawResponse response = client.fetchSensors(814, 0);
+
+        assertThat(response.httpStatus()).isNull();
+        assertThat(response.body()).isNull();
+        assertThat(response.isSuccess()).isFalse();
+        assertThat(response.error()).contains("Read timed out");
+        assertThat(response.describeFailure()).startsWith("no response");
+        assertThat(response.endpoint()).isEqualTo("station/sensors");
+        assertThat(response.params()).containsEntry("stationId", 814);
+        assertThat(response.fetchedAt()).isEqualTo(NOW);
     }
 
     @Test
@@ -94,7 +124,7 @@ class GiosClientTest {
         server.expect(requestTo(BASE_URL + "/station/sensors/814?page=0&size=500")).andRespond(withSuccess());
 
         client.fetchStations(0);
-        client.fetchSensors(814);
+        client.fetchSensors(814, 0);
 
         assertThat(sleeps).containsExactly(Duration.ofSeconds(30));
     }

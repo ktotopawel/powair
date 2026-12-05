@@ -16,10 +16,12 @@ public class GiosRawResponseStore {
     public void save(GiosRawResponse raw, String importRunId) {
         Document payload = null;
         String rawBody = null;
-        try {
-            payload = Document.parse(raw.body());
-        } catch (JsonParseException | BSONException e) {
-            rawBody = raw.body();
+        if (raw.body() != null) {
+            try {
+                payload = Document.parse(raw.body());
+            } catch (JsonParseException | BSONException e) {
+                rawBody = raw.body();
+            }
         }
 
         repository.save(new GiosRawResponseDocument(
@@ -30,7 +32,8 @@ public class GiosRawResponseStore {
                 raw.fetchedAt(),
                 importRunId,
                 payload,
-                rawBody
+                rawBody,
+                raw.error()
         ));
     }
 }

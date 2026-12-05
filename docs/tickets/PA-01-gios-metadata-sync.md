@@ -21,8 +21,9 @@ Every other feature needs to know which stations exist and what they measure. Th
 2. **Rate limiting.** Metadata endpoints allow 2 requests per minute. The client must never go above that. A full sync is 1 + 287 requests, roughly 2.5 hours, so it runs in the background and must not block application startup.
 3. **Raw landing zone.** Before any parsing, every response, including errors, is saved to the MongoDB collection `gios_raw_responses`:
    ```
-   { _id, endpoint, params, httpStatus, fetchedAt, importRunId, payload }
+   { _id, endpoint, params, httpStatus, fetchedAt, importRunId, payload, rawBody, error }
    ```
+   `payload` holds a JSON body, `rawBody` a body that is not JSON. A call that gets no response (timeout, connection error) is saved with `httpStatus: null` and the reason in `error`.
    The collection has two indexes: `{ endpoint: 1, fetchedAt: -1 }` and a TTL index on `fetchedAt` (90 days).
 4. **Normalization into Postgres**, matched on GIOŚ ids:
 
