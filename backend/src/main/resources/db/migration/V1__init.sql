@@ -1,3 +1,5 @@
+CREATE EXTENSION unaccent;
+
 CREATE TYPE source_type AS ENUM ('archive', 'live_api');
 
 CREATE TYPE comparison_operator AS ENUM ('gt', 'gte', 'lt', 'lte');
