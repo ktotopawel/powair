@@ -9,6 +9,7 @@ import java.time.Duration;
 public record GiosProperties(
         URI baseUrl,
         Duration metadataMinInterval,
+        Duration dataMinInterval,
         Duration connectTimeout,
         Duration readTimeout
 ) {

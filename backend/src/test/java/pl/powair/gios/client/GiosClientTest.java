@@ -30,6 +30,7 @@ class GiosClientTest {
 
     private MockRestServiceServer server;
     private final List<Duration> sleeps = new ArrayList<>();
+    private final List<Duration> dataSleeps = new ArrayList<>();
     private GiosClient client;
 
     @BeforeEach
@@ -38,7 +39,8 @@ class GiosClientTest {
         server = MockRestServiceServer.bindTo(builder).build();
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         GiosRateLimiter limiter = new GiosRateLimiter(Duration.ofSeconds(30), () -> 0L, sleeps::add);
-        client = new GiosClient(builder.build(), limiter, clock);
+        GiosRateLimiter dataLimiter = new GiosRateLimiter(Duration.ofMillis(50), () -> 0L, dataSleeps::add);
+        client = new GiosClient(builder.build(), limiter, dataLimiter, clock);
     }
 
     @Test
@@ -127,5 +129,44 @@ class GiosClientTest {
         client.fetchSensors(814, 0);
 
         assertThat(sleeps).containsExactly(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void fetchesCurrentDataOfSensor() {
+        server.expect(requestTo(BASE_URL + "/data/getData/5376?size=4"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"Lista danych pomiarowych\":[]}", MediaType.APPLICATION_JSON));
+
+        GiosRawResponse response = client.fetchCurrentData(5376, 4);
+
+        server.verify();
+        assertThat(response.endpoint()).isEqualTo("data/getData");
+        assertThat(response.params()).containsEntry("sensorId", 5376).containsEntry("size", 4);
+        assertThat(response.httpStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void keepsManualSensorErrorBody() {
+        server.expect(requestTo(BASE_URL + "/data/getData/5377?size=72"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("{\"error_code\":\"API-ERR-100003\"}"));
+
+        GiosRawResponse response = client.fetchCurrentData(5377, 72);
+
+        assertThat(response.httpStatus()).isEqualTo(400);
+        assertThat(response.body()).contains("API-ERR-100003");
+    }
+
+    @Test
+    void usesSeparateRateLimitersForMetadataAndData() {
+        server.expect(requestTo(BASE_URL + "/station/findAll?page=0&size=500")).andRespond(withSuccess());
+        server.expect(requestTo(BASE_URL + "/data/getData/1?size=4")).andRespond(withSuccess());
+        server.expect(requestTo(BASE_URL + "/data/getData/2?size=4")).andRespond(withSuccess());
+
+        client.fetchStations(0);
+        client.fetchCurrentData(1, 4);
+        client.fetchCurrentData(2, 4);
+
+        assertThat(sleeps).isEmpty();
+        assertThat(dataSleeps).containsExactly(Duration.ofMillis(50));
     }
 }

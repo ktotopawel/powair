@@ -6,6 +6,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -104,6 +105,25 @@ class GiosDtoParsingTest {
 
         assertThatThrownBy(() -> mapper.readValue(json, GiosStationListResponse.class))
                 .isInstanceOf(DatabindException.class);
+    }
+
+    @Test
+    void parsesCurrentDataOfSensor() throws IOException {
+        List<GiosMeasurement> measurements =
+                read("data-getData-5376.json", GiosMeasurementListResponse.class).measurements();
+
+        assertThat(measurements).hasSize(63);
+        assertThat(measurements.getFirst())
+                .isEqualTo(new GiosMeasurement("SlKatoKossut-PM10-1g", "2026-10-25 14:00:00", new BigDecimal("6.7")));
+    }
+
+    @Test
+    void keepsNullValueAsNull() throws IOException {
+        List<GiosMeasurement> measurements =
+                read("data-getData-handmade-null.json", GiosMeasurementListResponse.class).measurements();
+
+        assertThat(measurements).extracting(GiosMeasurement::value)
+                .containsExactly(new BigDecimal("8.1"), null, new BigDecimal("7.4"));
     }
 
     private <T> T read(String file, Class<T> type) throws IOException {

@@ -47,6 +47,10 @@ No sensor code and no averaging. A station can have two sensors for the same ind
 ```
 `Wartość` can be null. For manual sensors it returns HTTP 400 with `"error_code": "API-ERR-100003"` (manual results are published 4–8 weeks late, via archival endpoints only). Treat this as "skip", not as an outage.
 
+No date parameters, only `page`, `size` and `sort`; `size` counts rows from the newest. The live import (PA-05) asks for `size = full hours since the sensor's latest stored measurement + 3`, between 3 and 72 (72 when it has none). On 2026-12-05 the first run for Śląskie fetched 72 rows per sensor, a run right after it 3 for 109 of 119 automatic sensors. Values can be `0` (NO at night), which is a real reading, not a missing one.
+
+Publication: values for the hour labelled `HH:00` were available at `HH:25` and `HH:33` on 2026-12-05 (two checks, not a measured minute); the import runs at `:30`.
+
 **`archivalData/getDataBySensor/{sensorId}?dateFrom=YYYY-MM-DD HH:mm&dateTo=...`**, list key `Lista archiwalnych wyników pomiarów`, max 366 days:
 ```json
 { "Nazwa stacji": "Katowice, ul. Kossutha", "Kod stanowiska": "SlKatoKossut-PM10-1g",
@@ -104,7 +108,7 @@ The API documentation says all values are in µg/m³, including CO. Real data di
 | ng/m³ | As, Cd, Ni (in PM10), BaP, BaA, BbF, BjF, BkF, DBahA, IP (in PM10), Hg(TGM) |
 | mg/m³ | CO |
 
-CO in the API is unverified: the stations with CO in the 2025 zip that were checked (Legnica, Wałbrzych) have no CO sensor in the API anymore.
+CO in the API is µg/m³: the live import on 2026-12-05 got 332–573 for Śląskie CO sensors (`SlRybniBorki-CO-1g`, `SlCzestoArmK-CO-1g`, `SlWodzGalczy-CO-1g`), which is hundreds of µg/m³ and would be impossible as mg/m³. Only the zip uses mg/m³ for CO.
 
 ## Sensor identification
 
@@ -118,7 +122,7 @@ API sensors have numeric ids but no code; archive and metadata have codes but no
 | # | Topic | Decision | Status |
 |---|---|---|---|
 | 1 | Archival source | Yearly zip (2024–2025), not the archival API | decided |
-| 2 | Units | Store values in the API's units, one unit per pollutant in `pollutants.unit`. Only CO differs from the zip: convert mg/m³ → µg/m³ (×1000) at import | decided; CO unit in API to verify with the first real CO reading |
+| 2 | Units | Store values in the API's units, one unit per pollutant in `pollutants.unit`. Only CO differs from the zip: convert mg/m³ → µg/m³ (×1000) at import | decided; CO in the API verified as µg/m³ on 2026-12-05 (PA-05) |
 | 3 | Unknown sensor code/averaging | `sensors.code` and `sensors.averaging` nullable, filled when known (see Sensor identification) | decided; applied in V1 |
 | 4 | Indicators | All indicators, not only the original 7. Skip the three special files (deposition, ions, precursors) | decided |
 | 5 | MongoDB | Raw API responses only. Zip files are not stored in Mongo; reprocessing the archive means re-importing the file | decided |
