@@ -122,4 +122,5 @@ The `SecurityFilterChain` in `config/SecurityConfig.java` is a deliberately mini
 - `SessionCreationPolicy.STATELESS` and disabling CSRF, form login and HTTP Basic, which are still Spring's defaults,
 - removing the generated default user and password (`UserDetailsServiceAutoConfiguration`),
 - `401`/`403` bodies as `ProblemDetail`, like the rest of the API,
+- `ApiExceptionHandler` catches every `Exception`, so an `AccessDeniedException` or `AuthenticationException` thrown inside a controller (e.g. from `@PreAuthorize`) would become a `500`; rethrow them from the handler, or map them to `403`/`401`,
 - tests for the final rules, replacing `SecurityConfigTest`.

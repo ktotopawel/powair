@@ -1,11 +1,14 @@
 import type { FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { useStations, useVoivodeships } from '../api/stations.ts'
+import { PAGE_SIZE, useStations, useVoivodeships } from '../api/stations.ts'
 import type { StationFilters, StationSummary } from '../api/stations.ts'
+import { isClientError } from '../api/http.ts'
 import { SecondaryButton, StatePanel } from '../components/StatePanel.tsx'
 import { InactiveBadge } from '../components/StatusBadge.tsx'
 import { formatPlace, formatVoivodeship, pluralize } from '../lib/format.ts'
 import { useDebouncedField } from '../lib/useDebouncedField.ts'
+
+const MAX_PAGE_INDEX = Math.floor(2_147_483_647 / PAGE_SIZE) - 1
 
 function readFilters(params: URLSearchParams): StationFilters {
   const page = Number.parseInt(params.get('page') ?? '', 10)
@@ -14,7 +17,7 @@ function readFilters(params: URLSearchParams): StationFilters {
     city: params.get('city')?.trim() ?? '',
     voivodeship: params.get('voivodeship') ?? '',
     includeInactive: params.get('inactive') === '1',
-    page: Number.isInteger(page) && page > 1 ? page - 1 : 0,
+    page: Number.isInteger(page) && page > 1 ? Math.min(page - 1, MAX_PAGE_INDEX) : 0,
   }
 }
 
@@ -212,6 +215,17 @@ function Results({
   onFirstPage: () => void
 }) {
   if (query.isPending) return <ListSkeleton />
+
+  if (query.isError && !query.data && isClientError(query.error)) {
+    return (
+      <StatePanel
+        title="This link has filters the list can't use"
+        action={<SecondaryButton onClick={onClear}>Show all stations</SecondaryButton>}
+      >
+        Part of the address was changed or cut off. Start again from the full station list.
+      </StatePanel>
+    )
+  }
 
   if (query.isError && !query.data) {
     return (

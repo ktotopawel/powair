@@ -3,13 +3,24 @@ import { useEffect, useEffectEvent, useState } from 'react'
 export function useDebouncedField(committed: string, onCommit: (value: string) => void, delay = 350) {
   const [draft, setDraft] = useState(committed)
   const [lastCommitted, setLastCommitted] = useState(committed)
+  const [pending, setPending] = useState<string | null>(null)
 
   if (committed !== lastCommitted) {
     setLastCommitted(committed)
-    if (committed !== draft.trim()) setDraft(committed)
+    if (committed === pending) {
+      setPending(null)
+    } else {
+      setPending(null)
+      setDraft(committed)
+    }
   }
 
-  const commit = useEffectEvent((value: string) => onCommit(value))
+  const send = (value: string) => {
+    setPending(value)
+    onCommit(value)
+  }
+
+  const commit = useEffectEvent(send)
 
   useEffect(() => {
     const value = draft.trim()
@@ -22,7 +33,8 @@ export function useDebouncedField(committed: string, onCommit: (value: string) =
     draft,
     setDraft,
     flush: () => {
-      if (draft.trim() !== committed) onCommit(draft.trim())
+      const value = draft.trim()
+      if (value !== committed) send(value)
     },
   }
 }

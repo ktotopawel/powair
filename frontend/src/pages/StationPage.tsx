@@ -11,7 +11,7 @@ import { formatLatitude, formatLongitude, formatVoivodeship } from '../lib/forma
 function parseId(value: string | undefined): number | null {
   if (!value || !/^\d+$/.test(value)) return null
   const id = Number(value)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
+  return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null
 }
 
 export function StationPage() {
@@ -22,7 +22,7 @@ export function StationPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <BackLink />
-      {id === null || (station.error instanceof ApiError && station.error.status === 404) ? (
+      {id === null || (station.error instanceof ApiError && [400, 404].includes(station.error.status)) ? (
         <>
           <title>Station not found – PowAir</title>
           <StatePanel title="Station not found">
@@ -109,8 +109,8 @@ function Details({ station }: { station: StationDetails }) {
         <dl className="-mx-4 divide-y divide-rule border-y border-rule bg-paper sm:mx-0 sm:rounded-lg sm:border">
           <DetailRow term="Address">
             {addressLines.length > 0 ? (
-              addressLines.map((line) => (
-                <span key={line} className="block">
+              addressLines.map((line, index) => (
+                <span key={index} className="block">
                   {line}
                 </span>
               ))
