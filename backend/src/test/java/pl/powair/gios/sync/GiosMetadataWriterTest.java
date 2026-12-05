@@ -46,14 +46,14 @@ class GiosMetadataWriterTest {
 
     @Test
     void insertsAllStationsFromGios() throws IOException {
-        writer.upsertStations(sampleStations());
+        upsertStations(sampleStations());
 
         assertThat(countStations()).isEqualTo(287);
     }
 
     @Test
     void storesStationFieldsAsGiven() throws IOException {
-        writer.upsertStations(sampleStations());
+        upsertStations(sampleStations());
 
         Map<String, Object> row = stationRow(814);
         assertThat(row).containsEntry("code", "SlKatoKossut")
@@ -69,10 +69,10 @@ class GiosMetadataWriterTest {
     @Test
     void runningTwiceCreatesNoDuplicates() throws IOException {
         List<GiosStation> stations = sampleStations();
-        writer.upsertStations(stations);
+        upsertStations(stations);
         Integer firstId = internalId(814);
 
-        writer.upsertStations(stations);
+        upsertStations(stations);
 
         assertThat(countStations()).isEqualTo(287);
         assertThat(internalId(814)).isEqualTo(firstId);
@@ -80,10 +80,10 @@ class GiosMetadataWriterTest {
 
     @Test
     void updatesChangedFieldsAndKeepsInternalId() {
-        writer.upsertStations(List.of(station(814, "Old name", "ul. Stara 1")));
+        upsertStations(List.of(station(814, "Old name", "ul. Stara 1")));
         Integer id = internalId(814);
 
-        writer.upsertStations(List.of(station(814, "New name", null)));
+        upsertStations(List.of(station(814, "New name", null)));
 
         Map<String, Object> row = stationRow(814);
         assertThat(row.get("id")).isEqualTo(id);
@@ -93,12 +93,26 @@ class GiosMetadataWriterTest {
 
     @Test
     void reactivatesStationThatReturnedToGios() {
-        writer.upsertStations(List.of(station(814, "Katowice", "ul. Kossutha 6")));
+        upsertStations(List.of(station(814, "Katowice", "ul. Kossutha 6")));
         jdbc.sql("UPDATE stations SET is_active = false WHERE external_id = 814").update();
 
-        writer.upsertStations(List.of(station(814, "Katowice", "ul. Kossutha 6")));
+        upsertStations(List.of(station(814, "Katowice", "ul. Kossutha 6")));
 
         assertThat(stationRow(814)).containsEntry("is_active", true);
+    }
+
+    @Test
+    void stationWithCodeOfAnotherStationFails() {
+        writer.upsertStation(station(814, "Katowice", "ul. Kossutha 6"));
+
+        assertThatThrownBy(() -> writer.upsertStation(station(999999, "Katowice (new)", "ul. Kossutha 6")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void stationWithoutNameFails() {
+        assertThatThrownBy(() -> writer.upsertStation(station(814, null, "ul. Kossutha 6")))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -162,7 +176,7 @@ class GiosMetadataWriterTest {
     @Test
     void deactivatesOnlyStationsMissingFromGios() throws IOException {
         List<GiosStation> stations = sampleStations();
-        writer.upsertStations(stations);
+        upsertStations(stations);
 
         int deactivated = writer.deactivateStationsMissingFrom(externalIdsWithout(stations, 814));
 
@@ -174,7 +188,7 @@ class GiosMetadataWriterTest {
     @Test
     void doesNotCountStationsThatAreAlreadyInactive() throws IOException {
         List<GiosStation> stations = sampleStations();
-        writer.upsertStations(stations);
+        upsertStations(stations);
         writer.deactivateStationsMissingFrom(externalIdsWithout(stations, 814));
 
         int deactivated = writer.deactivateStationsMissingFrom(externalIdsWithout(stations, 814));
@@ -195,14 +209,14 @@ class GiosMetadataWriterTest {
 
     @Test
     void refusesToDeactivateWhenGiosListIsEmpty() throws IOException {
-        writer.upsertStations(sampleStations());
+        upsertStations(sampleStations());
 
         assertThatIllegalArgumentException().isThrownBy(() -> writer.deactivateStationsMissingFrom(List.of()));
         assertThat(countActiveStations()).isEqualTo(287);
     }
 
     private void writeStationsAndPollutants() throws IOException {
-        writer.upsertStations(sampleStations());
+        upsertStations(sampleStations());
         writer.upsertPollutants(sampleSensors());
     }
 
@@ -247,6 +261,10 @@ class GiosMetadataWriterTest {
             assertThat(in).isNotNull();
             return JsonMapper.builder().build().readValue(in, GiosSensorListResponse.class).sensors();
         }
+    }
+
+    private void upsertStations(List<GiosStation> stations) {
+        stations.forEach(writer::upsertStation);
     }
 
     private GiosStation station(int externalId, String name, String street) {

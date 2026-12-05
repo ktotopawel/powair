@@ -2,6 +2,7 @@ package pl.powair.gios.sync;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import pl.powair.gios.client.GiosClient;
 import pl.powair.gios.client.GiosRawResponse;
@@ -39,12 +40,13 @@ public class GiosMetadataSync {
             return SyncResult.aborted(importRunId);
         }
 
-        writer.upsertStations(stations);
+        List<GiosStation> saved = upsertStations(stations);
+        int skipped = stations.size() - saved.size();
         int deactivated = writer.deactivateStationsMissingFrom(stations.stream().map(GiosStation::id).toList());
 
-        List<GiosStation> selected = selectStations(stations);
-        log.info("GIOŚ metadata sync {}: {} stations, {} deactivated, fetching sensors of {}",
-                importRunId, stations.size(), deactivated, selected.size());
+        List<GiosStation> selected = selectStations(saved);
+        log.info("GIOŚ metadata sync {}: {} stations, {} skipped, {} deactivated, fetching sensors of {}",
+                importRunId, stations.size(), skipped, deactivated, selected.size());
 
         int ok = 0;
         int failed = 0;
@@ -57,7 +59,21 @@ public class GiosMetadataSync {
         }
 
         log.info("GIOŚ metadata sync {} finished: sensors of {} stations synced, {} failed", importRunId, ok, failed);
-        return new SyncResult(importRunId, false, stations.size(), deactivated, ok, failed);
+        return new SyncResult(importRunId, false, stations.size(), skipped, deactivated, ok, failed);
+    }
+
+    private List<GiosStation> upsertStations(List<GiosStation> stations) {
+        List<GiosStation> saved = new ArrayList<>();
+        for (GiosStation station : stations) {
+            try {
+                writer.upsertStation(station);
+                saved.add(station);
+            } catch (DataIntegrityViolationException e) {
+                log.error("Station {} ({}) skipped, it conflicts with data already in the database: {}",
+                        station.id(), station.code(), e.getMostSpecificCause().getMessage());
+            }
+        }
+        return saved;
     }
 
     private List<GiosStation> fetchAllStations(String importRunId) {

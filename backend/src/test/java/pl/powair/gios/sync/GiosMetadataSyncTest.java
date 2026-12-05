@@ -85,11 +85,36 @@ class GiosMetadataSyncTest {
 
         assertThat(result.aborted()).isFalse();
         assertThat(result.stations()).isEqualTo(287);
+        assertThat(result.skippedStations()).isZero();
         assertThat(result.sensorStationsOk()).isEqualTo(287);
         assertThat(result.sensorStationsFailed()).isZero();
         assertThat(count("stations")).isEqualTo(287);
         assertThat(count("pollutants")).isEqualTo(18);
         assertThat(count("sensors")).isEqualTo(20);
+    }
+
+    @Test
+    void stationWhoseCodeIsTakenIsSkippedAndOthersContinue() {
+        jdbc.sql("""
+                INSERT INTO stations (external_id, code, name, is_active)
+                VALUES (999999, 'SlKatoKossut', 'Katowice, old station', false)
+                """).update();
+
+        SyncResult result = sync.run();
+
+        assertThat(result.aborted()).isFalse();
+        assertThat(result.skippedStations()).isEqualTo(1);
+        assertThat(result.sensorStationsOk()).isEqualTo(286);
+        assertThat(result.sensorStationsFailed()).isZero();
+        assertThat(count("stations")).isEqualTo(287);
+        assertThat(jdbc.sql("SELECT count(*) FROM stations WHERE external_id = :id")
+                .param("id", KATOWICE_KOSSUTHA)
+                .query(Integer.class)
+                .single()).isZero();
+        assertThat(jdbc.sql("SELECT name FROM stations WHERE code = 'SlKatoKossut'")
+                .query(String.class)
+                .single()).isEqualTo("Katowice, old station");
+        verify(client, never()).fetchSensors(KATOWICE_KOSSUTHA);
     }
 
     @Test

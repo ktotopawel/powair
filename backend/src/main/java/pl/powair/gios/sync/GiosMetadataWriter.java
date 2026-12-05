@@ -18,32 +18,29 @@ public class GiosMetadataWriter {
 
     private final JdbcClient jdbc;
 
-    @Transactional
-    public void upsertStations(List<GiosStation> stations) {
-        for (GiosStation station : stations) {
-            jdbc.sql("""
-                            INSERT INTO stations (external_id, code, name, city, voivodeship, street, latitude, longitude, is_active)
-                            VALUES (:externalId, :code, :name, :city, :voivodeship, :street, :latitude, :longitude, true)
-                            ON CONFLICT (external_id) DO UPDATE SET
-                                code        = EXCLUDED.code,
-                                name        = EXCLUDED.name,
-                                city        = EXCLUDED.city,
-                                voivodeship = EXCLUDED.voivodeship,
-                                street      = EXCLUDED.street,
-                                latitude    = EXCLUDED.latitude,
-                                longitude   = EXCLUDED.longitude,
-                                is_active   = true
-                            """)
-                    .param("externalId", station.id())
-                    .param("code", station.code())
-                    .param("name", station.name())
-                    .param("city", station.city())
-                    .param("voivodeship", station.voivodeship())
-                    .param("street", station.street())
-                    .param("latitude", station.latitude())
-                    .param("longitude", station.longitude())
-                    .update();
-        }
+    public void upsertStation(GiosStation station) {
+        jdbc.sql("""
+                        INSERT INTO stations (external_id, code, name, city, voivodeship, street, latitude, longitude, is_active)
+                        VALUES (:externalId, :code, :name, :city, :voivodeship, :street, :latitude, :longitude, true)
+                        ON CONFLICT (external_id) DO UPDATE SET
+                            code        = EXCLUDED.code,
+                            name        = EXCLUDED.name,
+                            city        = EXCLUDED.city,
+                            voivodeship = EXCLUDED.voivodeship,
+                            street      = EXCLUDED.street,
+                            latitude    = EXCLUDED.latitude,
+                            longitude   = EXCLUDED.longitude,
+                            is_active   = true
+                        """)
+                .param("externalId", station.id())
+                .param("code", station.code())
+                .param("name", station.name())
+                .param("city", station.city())
+                .param("voivodeship", station.voivodeship())
+                .param("street", station.street())
+                .param("latitude", station.latitude())
+                .param("longitude", station.longitude())
+                .update();
     }
 
     @Transactional
