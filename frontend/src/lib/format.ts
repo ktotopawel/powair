@@ -1,5 +1,4 @@
 export function formatVoivodeship(voivodeship: string): string {
-  debugger;
   return voivodeship.toLocaleLowerCase('pl')
 }
 
