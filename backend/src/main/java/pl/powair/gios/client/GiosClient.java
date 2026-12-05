@@ -16,6 +16,7 @@ import java.util.Map;
 public class GiosClient {
 
     public static final int PAGE_SIZE = 500;
+    public static final String CURRENT_DATA_ENDPOINT = "data/getData";
 
     private final RestClient restClient;
     private final GiosRateLimiter metadataRateLimiter;
@@ -54,7 +55,7 @@ public class GiosClient {
         params.put("sensorId", sensorId);
         params.put("size", size);
         return fetch(dataRateLimiter, Level.DEBUG,
-                "data/getData", "/data/getData/{sensorId}?size={size}", params);
+                CURRENT_DATA_ENDPOINT, "/data/getData/{sensorId}?size={size}", params);
     }
 
     private GiosRawResponse fetch(GiosRateLimiter rateLimiter, Level logLevel,

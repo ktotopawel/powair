@@ -12,7 +12,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Repository
@@ -44,6 +47,14 @@ public class GiosMeasurementWriter {
                         rs.getString("code"),
                         toInstant(rs.getObject("latest_measured_at", OffsetDateTime.class))))
                 .list();
+    }
+
+    public Map<Integer, SensorToPoll> findAllSensorsByExternalId() {
+        return jdbc.sql("SELECT id, external_id, code FROM sensors WHERE external_id IS NOT NULL")
+                .query((rs, _) -> new SensorToPoll(rs.getInt("id"), rs.getInt("external_id"), rs.getString("code"), null))
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SensorToPoll::externalId, Function.identity()));
     }
 
     public Optional<Integer> findLiveSourceId() {
@@ -97,9 +108,17 @@ public class GiosMeasurementWriter {
                 .update();
 
         if (updated == 0) {
-            if (sensor.code() != null) {
+            String currentCode = jdbc.sql("SELECT code FROM sensors WHERE id = :id")
+                    .param("id", sensor.id())
+                    .query(String.class)
+                    .optional()
+                    .orElse(null);
+            if (code.equals(currentCode)) {
+                return;
+            }
+            if (currentCode != null) {
                 log.warn("GIOŚ sensor {} already has code {}, GIOŚ now sends {}; keeping the stored code",
-                        sensor.externalId(), sensor.code(), code);
+                        sensor.externalId(), currentCode, code);
             } else {
                 log.warn("Code {} sent for GIOŚ sensor {} already belongs to another sensor; leaving this sensor without a code",
                         code, sensor.externalId());

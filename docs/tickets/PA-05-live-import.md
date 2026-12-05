@@ -64,31 +64,31 @@
 
 ## Acceptance criteria
 
-- [ ] With the voivodeship filter set to `ŚLĄSKIE`, one run fills `measurements` for the automatic sensors of Śląskie, with `data_source_id` = the `live_api` source.
-- [ ] Timestamps are right: GIOŚ `2026-10-25 14:00:00` is stored as `2026-10-25 13:00:00+00`.
-- [ ] A second run straight after the first inserts 0 rows and returns 0 ids.
-- [ ] After the first full run, a normal hourly run asks for at most a few rows per sensor (visible in the logged `size` or the Mongo `params`).
-- [ ] No `null` value is stored; no 0 appears where GIOŚ sent `null`.
-- [ ] Manual sensors (`API-ERR-100003`) are reported as skipped, not failed, and their responses are in Mongo.
-- [ ] Automatic sensors get `code` and `averaging` from `Kod stanowiska`.
-- [ ] Every request has a matching document in `gios_raw_responses`.
-- [ ] Requests stay under 1500/min.
-- [ ] With GIOŚ unreachable, the run aborts after 10 consecutive failures, the next run starts on schedule, and `/actuator/health` stays up.
-- [ ] Reprocessing: truncate `measurements`, start with `reprocess-on-startup=true` and the live import off: the rows come back from Mongo with no HTTP call to GIOŚ.
-- [ ] Tests, all offline:
-  - [ ] parsing `data-getData-5376.json`: 63 rows, code `SlKatoKossut-PM10-1g`, newest `2026-10-25 14:00` CET;
-  - [ ] time zone: fixed +01:00 in summer and winter;
-  - [ ] handmade fixtures (`data-getData-handmade-*.json`): `null` value, duplicated `Data` label, summer timestamp, two different codes, malformed `Data`, empty list;
-  - [ ] row-count calculation from the latest stored timestamp, with an injected `Clock` (no data → 72, 1 h ago → 4, 5 days ago → 72);
-  - [ ] integration test (Testcontainers + `@MockitoBean GiosClient` serving fixtures, decision 6): two runs give the same `measurements` count, the second returns no ids;
-  - [ ] integration test: `API-ERR-100003` for one sensor and a 500 for another: both recorded in Mongo, the rest imported;
-  - [ ] integration test: 10 consecutive failures abort the run;
-  - [ ] integration test: reprocessing from Mongo rebuilds `measurements` with no interaction with the mocked `GiosClient`;
-  - [ ] `GiosClientTest` (`MockRestServiceServer`): `fetchCurrentData` sends `sensorId` and `size`, and uses the data rate limiter, not the metadata one;
-  - [ ] a sensor whose code is already owned by another sensor still gets its measurements inserted.
-- [ ] `./mvnw test` passes (and CI, once PA-04 is merged).
-- [ ] Bruno: `bruno/GIOS/data.bru` uses a small `size`, like the import does.
-- [ ] `docs/gios.md` updated with what this ticket learned (row-count window, publication minute, first real CO value and its unit).
+- [x] With the voivodeship filter set to `ŚLĄSKIE`, one run fills `measurements` for the automatic sensors of Śląskie, with `data_source_id` = the `live_api` source.
+- [x] Timestamps are right: GIOŚ `2026-10-25 14:00:00` is stored as `2026-10-25 13:00:00+00`.
+- [x] A second run straight after the first inserts 0 rows and returns 0 ids.
+- [x] After the first full run, a normal hourly run asks for at most a few rows per sensor (visible in the logged `size` or the Mongo `params`).
+- [x] No `null` value is stored; no 0 appears where GIOŚ sent `null`.
+- [x] Manual sensors (`API-ERR-100003`) are reported as skipped, not failed, and their responses are in Mongo.
+- [x] Automatic sensors get `code` and `averaging` from `Kod stanowiska`.
+- [x] Every request has a matching document in `gios_raw_responses`.
+- [x] Requests stay under 1500/min.
+- [x] With GIOŚ unreachable, the run aborts after 10 consecutive failures, the next run starts on schedule, and `/actuator/health` stays up. Checked 2026-12-05 with an unreachable base URL: aborted after 10 calls (`GIOS_UNAVAILABLE`), health `UP`; the guard is released after an aborted run (`GiosLiveImportSchedulerTest`).
+- [x] Reprocessing: truncate `measurements`, start with `reprocess-on-startup=true` and the live import off: the rows come back from Mongo with no HTTP call to GIOŚ. Checked 2026-12-05 on the local database (`TRUNCATE measurements CASCADE`, because `notifications` references it): 238 documents, 7660 rows back, 0 failed, 5 s; also covered by `GiosLiveImportIntegrationTest`.
+- [x] Tests, all offline:
+  - [x] parsing `data-getData-5376.json`: 63 rows, code `SlKatoKossut-PM10-1g`, newest `2026-10-25 14:00` CET;
+  - [x] time zone: fixed +01:00 in summer and winter;
+  - [x] handmade fixtures (`data-getData-handmade-*.json`): `null` value, duplicated `Data` label, summer timestamp, two different codes, malformed `Data`, empty list;
+  - [x] row-count calculation from the latest stored timestamp, with an injected `Clock` (no data → 72, 1 h ago → 4, 5 days ago → 72);
+  - [x] integration test (Testcontainers + `@MockitoBean GiosClient` serving fixtures, decision 6): two runs give the same `measurements` count, the second returns no ids;
+  - [x] integration test: `API-ERR-100003` for one sensor and a 500 for another: both recorded in Mongo, the rest imported;
+  - [x] integration test: 10 consecutive failures abort the run;
+  - [x] integration test: reprocessing from Mongo rebuilds `measurements` with no interaction with the mocked `GiosClient`;
+  - [x] `GiosClientTest` (`MockRestServiceServer`): `fetchCurrentData` sends `sensorId` and `size`, and uses the data rate limiter, not the metadata one;
+  - [x] a sensor whose code is already owned by another sensor still gets its measurements inserted.
+- [x] `./mvnw test` passes (and CI, once PA-04 is merged).
+- [x] Bruno: `bruno/GIOS/data.bru` uses a small `size`, like the import does.
+- [x] `docs/gios.md` updated with what this ticket learned (row-count window, publication minute, first real CO value and its unit).
 
 ## Decisions (agreed 2026-12-05)
 
@@ -111,6 +111,10 @@
 17. **Scheduler:** one `GiosLiveImportScheduler`, always created (no `@ConditionalOnProperty`). The hourly and startup triggers return early when `enabled=false`; reprocessing (session 3) hooks into the same class and the same "already running" guard. Rows are inserted one by one; run counters are local variables of `run()`.
 18. **Data flow is API → Mongo → Postgres.** Each response is saved to `gios_raw_responses`, read back by its id, and only the stored document is parsed (`payload.toJson()`) and written to Postgres. The hourly import and reprocessing therefore share one method (`GiosLiveImport.process(document, sensor, sourceId)`), and the BSON round trip runs every hour instead of only during reprocessing (covered by a parser test).
 19. **MongoDB failure aborts the run.** If saving or reading back a raw response fails, the run stops with `RAW_STORE_FAILED`; the next run catches up through the row-count window. Postgres never holds a measurement that has no raw copy in Mongo.
+
+20. **Reprocessing replays everything in Mongo:** every stored `data/getData` response with a 2xx status whose sensor exists in the database, regardless of whether its station is active or matches the voivodeship filter. Responses of unknown sensors are counted and skipped.
+21. **Both startup flags:** with `reprocess-on-startup` and `run-on-startup` both set, one background task runs reprocessing first and the live import after it, so the import only asks GIOŚ for what is still missing. A failing reprocessing doesn't stop the import.
+22. **Reprocessing speed:** no optimisation; a progress line every 10,000 documents, and the expected duration (1–2 h for the whole country after 90 days) is a known limitation in README.
 
 ## Notes and gotchas
 
@@ -142,8 +146,8 @@
 
 ## Definition of Done
 
-- [ ] All acceptance criteria ticked.
+- [x] All acceptance criteria ticked.
 - [ ] Code reviewed with Claude, and every finding either fixed or explicitly accepted.
-- [ ] No new dependency without a written reason in the PR description.
-- [ ] `docs/schema.dbml` and `V1__init.sql` unchanged (no schema change expected).
+- [x] No new dependency without a written reason in the PR description (none added: `pom.xml` unchanged).
+- [x] `docs/schema.dbml` and `V1__init.sql` unchanged (no schema change expected).
 - [ ] Merged to `main` from `feature/live-import`.
