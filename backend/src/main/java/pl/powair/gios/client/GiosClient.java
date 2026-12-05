@@ -1,12 +1,16 @@
 package pl.powair.gios.client;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.client.RestClient;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+@Slf4j
 public class GiosClient {
 
     public static final int PAGE_SIZE = 500;
@@ -38,13 +42,18 @@ public class GiosClient {
 
     private GiosRawResponse fetchMetadata(String endpoint, String uriTemplate, Map<String, Object> params) {
         metadataRateLimiter.acquire();
-        return restClient.get()
+        Instant sentAt = clock.instant();
+        log.info("GIOŚ request {} {}", endpoint, params);
+        GiosRawResponse response = restClient.get()
                 .uri(uriTemplate, params)
-                .exchange((request, response) -> new GiosRawResponse(
+                .exchange((request, httpResponse) -> new GiosRawResponse(
                         endpoint,
                         params,
-                        response.getStatusCode().value(),
-                        new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8),
+                        httpResponse.getStatusCode().value(),
+                        new String(httpResponse.getBody().readAllBytes(), StandardCharsets.UTF_8),
                         clock.instant()));
+        log.info("GIOŚ response {} {}: HTTP {} in {} ms", endpoint, params, response.httpStatus(),
+                Duration.between(sentAt, response.fetchedAt()).toMillis());
+        return response;
     }
 }
