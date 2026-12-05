@@ -1,35 +1,38 @@
 package pl.powair.gios.client;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
+import java.util.function.LongSupplier;
 
 public class GiosRateLimiter {
-    private final Duration minInterval;
-    private final Clock clock;
+    private final long minIntervalNanos;
+    private final LongSupplier nanoTime;
     private final Sleeper sleeper;
-    private Instant lastRequest;
+    private boolean hasLastRequest;
+    private long lastRequestNanos;
 
-    public GiosRateLimiter(Duration minInterval, Clock clock, Sleeper sleeper) {
+    public GiosRateLimiter(Duration minInterval, LongSupplier nanoTime, Sleeper sleeper) {
         if (minInterval.isNegative()) {
             throw new IllegalArgumentException("minInterval must not be negative");
         }
-        this.minInterval = minInterval;
-        this.clock = clock;
+        this.minIntervalNanos = minInterval.toNanos();
+        this.nanoTime = nanoTime;
         this.sleeper = sleeper;
     }
 
-    public synchronized void acquire() {
-        Instant now = clock.instant();
+    public static GiosRateLimiter system(Duration minInterval) {
+        return new GiosRateLimiter(minInterval, System::nanoTime, Sleeper.system());
+    }
 
-        if (lastRequest != null) {
-            Instant earliest = lastRequest.plus(minInterval);
-            if (now.isBefore(earliest)) {
-                sleep(Duration.between(now, earliest));
+    public synchronized void acquire() {
+        if (hasLastRequest) {
+            long waitNanos = lastRequestNanos + minIntervalNanos - nanoTime.getAsLong();
+            if (waitNanos > 0) {
+                sleep(Duration.ofNanos(waitNanos));
             }
         }
 
-        lastRequest = clock.instant();
+        lastRequestNanos = nanoTime.getAsLong();
+        hasLastRequest = true;
     }
 
     private void sleep(Duration duration) {

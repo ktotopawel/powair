@@ -5,10 +5,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.IndexField;
 import org.springframework.data.mongodb.core.index.IndexInfo;
+import org.springframework.data.mongodb.core.index.IndexOperations;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
@@ -18,6 +20,12 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @DataMongoTest
 @Testcontainers
@@ -63,6 +71,18 @@ class GiosRawResponseIndexesTest {
 
         assertThat(indexNames()).containsExactlyInAnyOrderElementsOf(first)
                 .containsExactlyInAnyOrder("_id_", "endpoint_fetchedAt", "fetchedAt_ttl");
+    }
+
+    @Test
+    void failureToCreateAnIndexDoesNotStopTheApplication() {
+        MongoTemplate brokenTemplate = mock(MongoTemplate.class);
+        IndexOperations ops = mock(IndexOperations.class);
+        when(brokenTemplate.indexOps(GiosRawResponseDocument.class)).thenReturn(ops);
+        when(ops.createIndex(any())).thenThrow(new DataAccessResourceFailureException("Timed out waiting for MongoDB"));
+
+        assertThatNoException().isThrownBy(() -> new GiosRawResponseIndexes(brokenTemplate).setIndexes());
+
+        verify(ops, times(2)).createIndex(any());
     }
 
     private IndexInfo find(String name) {

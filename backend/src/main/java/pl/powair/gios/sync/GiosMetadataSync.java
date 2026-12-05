@@ -50,7 +50,12 @@ public class GiosMetadataSync {
 
         int ok = 0;
         int failed = 0;
+        boolean cancelled = false;
         for (GiosStation station : selected) {
+            if (Thread.currentThread().isInterrupted()) {
+                cancelled = true;
+                break;
+            }
             if (syncSensors(station, importRunId)) {
                 ok++;
             } else {
@@ -58,8 +63,13 @@ public class GiosMetadataSync {
             }
         }
 
-        log.info("GIOŚ metadata sync {} finished: sensors of {} stations synced, {} failed", importRunId, ok, failed);
-        return new SyncResult(importRunId, false, stations.size(), skipped, deactivated, ok, failed);
+        if (cancelled) {
+            log.warn("GIOŚ metadata sync {} cancelled: sensors of {} stations synced, {} failed, {} not reached",
+                    importRunId, ok, failed, selected.size() - ok - failed);
+        } else {
+            log.info("GIOŚ metadata sync {} finished: sensors of {} stations synced, {} failed", importRunId, ok, failed);
+        }
+        return new SyncResult(importRunId, false, cancelled, stations.size(), skipped, deactivated, ok, failed);
     }
 
     private List<GiosStation> upsertStations(List<GiosStation> stations) {

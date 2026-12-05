@@ -8,7 +8,11 @@ public record GiosSyncProperties(
         String voivodeship
 ) {
 
+    public GiosSyncProperties {
+        voivodeship = voivodeship == null ? null : voivodeship.strip();
+    }
+
     public boolean hasVoivodeshipFilter() {
-        return voivodeship != null && !voivodeship.isBlank();
+        return voivodeship != null && !voivodeship.isEmpty();
     }
 }

@@ -35,7 +35,7 @@ class GiosClientTest {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
         server = MockRestServiceServer.bindTo(builder).build();
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        GiosRateLimiter limiter = new GiosRateLimiter(Duration.ofSeconds(30), clock, sleeps::add);
+        GiosRateLimiter limiter = new GiosRateLimiter(Duration.ofSeconds(30), () -> 0L, sleeps::add);
         client = new GiosClient(builder.build(), limiter, clock);
     }
 

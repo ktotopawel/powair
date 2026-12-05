@@ -84,6 +84,7 @@ class GiosMetadataSyncTest {
         SyncResult result = sync.run();
 
         assertThat(result.aborted()).isFalse();
+        assertThat(result.cancelled()).isFalse();
         assertThat(result.stations()).isEqualTo(287);
         assertThat(result.skippedStations()).isZero();
         assertThat(result.sensorStationsOk()).isEqualTo(287);
@@ -168,6 +169,24 @@ class GiosMetadataSyncTest {
         assertThat(result.sensorStationsFailed()).isEqualTo(1);
         assertThat(result.sensorStationsOk()).isEqualTo(286);
         assertThat(count("sensors")).isEqualTo(20);
+    }
+
+    @Test
+    void interruptStopsTheRunInsteadOfFailingEveryStation() {
+        int interruptedStation = firstStationOtherThan814();
+        when(client.fetchSensors(interruptedStation)).thenAnswer(_ -> {
+            Thread.currentThread().interrupt();
+            throw new ResourceAccessException("Request was interrupted");
+        });
+
+        SyncResult result = sync.run();
+        boolean interruptFlagKept = Thread.interrupted();
+
+        assertThat(interruptFlagKept).isTrue();
+        assertThat(result.cancelled()).isTrue();
+        assertThat(result.sensorStationsFailed()).isEqualTo(1);
+        assertThat(result.sensorStationsOk() + result.sensorStationsFailed()).isLessThan(287);
+        verify(client, times(result.sensorStationsOk() + 1)).fetchSensors(anyInt());
     }
 
     @Test
