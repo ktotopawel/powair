@@ -1,0 +1,21 @@
+meta {
+  name: Stations (400, size=0)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/stations?size=0
+  body: none
+  auth: none
+}
+
+params:query {
+  size: 0
+}
+
+assert {
+  res.status: eq 400
+  res.headers["content-type"]: contains application/problem+json
+  res.body.status: eq 400
+}

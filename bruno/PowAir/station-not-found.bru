@@ -1,0 +1,17 @@
+meta {
+  name: Station (404)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/stations/999999
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+  res.headers["content-type"]: contains application/problem+json
+  res.body.status: eq 404
+}

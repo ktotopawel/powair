@@ -1,0 +1,34 @@
+meta {
+  name: Stations (list)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/stations?page=0&size=20
+  body: none
+  auth: none
+}
+
+params:query {
+  page: 0
+  size: 20
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.content.length > 0) {
+    bru.setVar("stationId", res.body.content[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.page: eq 0
+  res.body.size: eq 20
+  res.body.totalElements: isNumber
+  res.body.content: isArray
+}
+
+docs {
+  Active stations sorted by name (Polish order), then id. Sets {{stationId}} for "Station (details)".
+}
