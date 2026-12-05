@@ -1,0 +1,23 @@
+meta {
+  name: Station current air quality
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/stations/{{kossuthaId}}/current
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.stationId: eq {{kossuthaId}}
+  res.body.pollutants: isArray
+}
+
+docs {
+  Run "Stations (filtered)" first: it sets {{kossuthaId}} to Katowice, ul. Kossutha.
+  One entry per pollutant, sorted by code. Pollutants without data (manual-only, e.g. BaP)
+  have value, measuredAt, averaging and source set to null. measuredAt is UTC, the end of the averaging period.
+}

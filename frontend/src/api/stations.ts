@@ -23,6 +23,18 @@ export type StationDetails = StationSummary & {
   pollutants: Pollutant[]
 }
 
+export type CurrentValue = Pollutant & {
+  value: number | null
+  measuredAt: string | null
+  averaging: '1g' | '24g' | null
+  source: 'live_api' | 'archive' | null
+}
+
+export type CurrentAirQuality = {
+  stationId: number
+  pollutants: CurrentValue[]
+}
+
 export type PageResponse<T> = {
   content: T[]
   page: number
@@ -64,6 +76,15 @@ export function useStation(id: number | null) {
     queryKey: ['station', id],
     queryFn: ({ signal }) => getJson<StationDetails>(`/api/stations/${id}`, signal),
     enabled: id !== null,
+  })
+}
+
+export function useCurrentAirQuality(id: number) {
+  return useQuery({
+    queryKey: ['station', id, 'current'],
+    queryFn: ({ signal }) => getJson<CurrentAirQuality>(`/api/stations/${id}/current`, signal),
+    refetchInterval: 5 * 60 * 1000,
+    refetchOnWindowFocus: true,
   })
 }
 

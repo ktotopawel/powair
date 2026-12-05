@@ -17,6 +17,13 @@ params:query {
   includeInactive: true
 }
 
+script:post-response {
+  const kossutha = res.status === 200 ? res.body.content.find((s) => s.code === "SlKatoKossut") : undefined;
+  if (kossutha) {
+    bru.setVar("kossuthaId", kossutha.id);
+  }
+}
+
 assert {
   res.status: eq 200
   res.body.content: isArray

@@ -18,17 +18,6 @@
   --color-alert-soft: #f6e0dc;
 }
 
-@keyframes list-in {
-  from {
-    opacity: 0.2;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;

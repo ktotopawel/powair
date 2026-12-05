@@ -52,7 +52,7 @@ PA-05 fills `measurements` every hour, but nobody can see them. This ticket puts
    - a real `0` is shown as `0`.
 7. **No data:** a row with no measurement says "No data". There's no value, no 0 and no dash that could read as a number. Rows with values come first, then the "No data" rows, each group sorted by code.
 8. **Stale data:** a value older than 6 h is visibly marked: a "stale" badge, the value muted, the age emphasised. Not by colour alone. The 6 h rule lives in one constant.
-9. **Source label:** "Source: GIOŚ, unverified data" for live values, "GIOŚ, verified data" for archive values. One line under the section when all rows share a source, per row when they differ.
+9. **Source label:** "GIOŚ, unverified data" for live values, "GIOŚ, verified data" for archive values, in every row that has a value (decision 8).
 10. **Refresh:**
     - values refetch every 5 minutes and when the tab regains focus;
     - ages re-render every minute without a request;
@@ -73,29 +73,46 @@ PA-05 fills `measurements` every hour, but nobody can see them. This ticket puts
 
 ## Acceptance criteria
 
-- [ ] `GET /api/stations/{id}/current` for Katowice Kossutha returns 18 pollutant entries. Those with live data (PM10, PM2.5, NO, NO2, NOx, O3, SO2…) have a value from the last import; the manual-only ones (BaP, As, Cd…) have `null` values.
-- [ ] PM10 at Kossutha has two sensors (hourly and manual); the entry shows the hourly value with `averaging: "1g"`.
-- [ ] No entry has `value: 0` unless GIOŚ sent 0 for that hour.
-- [ ] `measuredAt` is UTC: GIOŚ `15:00` CET is `14:00:00Z`.
-- [ ] Unknown id returns `404`, `abc` returns `400`, both as `ProblemDetail`; the endpoint works without logging in.
-- [ ] Swagger UI lists the endpoint; Bruno requests exist.
-- [ ] The station page shows the values with unit, local time and age, and the source label.
-- [ ] Pollutants without data say "No data", grouped after those with values.
-- [ ] A value older than 6 h is marked stale. To check: stop the live import, or open an inactive station.
-- [ ] Ages update while the page stays open; values refetch after 5 minutes and on tab focus.
-- [ ] Loading and error states work for the section on its own (error check: stop the backend after the page has loaded, then refocus the tab).
-- [ ] On a 375 px screen: no horizontal scroll, touch targets at least 44 px.
-- [ ] Tests:
-  - [ ] repository/query test on Testcontainers Postgres: newest value per pollutant, two sensors for one pollutant (newest wins, `1g` wins a tie), a pollutant with no data, a real 0, an inactive station;
-  - [ ] controller test (`@WebMvcTest`): response shape with nulls, `404` and `400` as `ProblemDetail`;
-  - [ ] security test: the endpoint is public.
-- [ ] `./mvnw test`, `npm run build` and `npm run lint` pass (CI green once PA-04 is in).
+- [x] `GET /api/stations/{id}/current` for Katowice Kossutha returns 18 pollutant entries. Those with live data (PM10, PM2.5, NO, NO2, NOx, O3, SO2…) have a value from the last import; the manual-only ones (BaP, As, Cd…) have `null` values.
+- [x] PM10 at Kossutha has two sensors (hourly and manual); the entry shows the hourly value with `averaging: "1g"`.
+- [x] No entry has `value: 0` unless GIOŚ sent 0 for that hour.
+- [x] `measuredAt` is UTC: GIOŚ `15:00` CET is `14:00:00Z`.
+- [x] Unknown id returns `404`, `abc` returns `400`, both as `ProblemDetail`; the endpoint works without logging in.
+- [x] Swagger UI lists the endpoint; Bruno requests exist.
+- [x] The station page shows the values with unit, local time and age, and the source label.
+- [x] Pollutants without data say "No data", grouped after those with values.
+- [x] A value older than 6 h is marked stale. To check: stop the live import, or open an inactive station.
+- [x] Ages update while the page stays open; values refetch after 5 minutes and on tab focus.
+- [x] Loading and error states work for the section on its own (error check: stop the backend after the page has loaded, then refocus the tab).
+- [x] On a 375 px screen: no horizontal scroll, touch targets at least 44 px.
+- [x] Tests:
+  - [x] repository/query test on Testcontainers Postgres: newest value per pollutant, two sensors for one pollutant (newest wins, `1g` wins a tie), a pollutant with no data, a real 0, an inactive station;
+  - [x] controller test (`@WebMvcTest`): response shape with nulls, `404` and `400` as `ProblemDetail`;
+  - [x] security test: the endpoint is public.
+- [x] `./mvnw test`, `npm run build` and `npm run lint` pass (CI green once PA-04 is in).
 
 ## Decisions (agreed 2026-12-05)
 
 1. **Separate endpoint** `GET /api/stations/{id}/current`, not a field in station details: details can be cached for long, current values refresh on their own.
 2. **Age and stale are computed in the frontend** from `measuredAt`; the API returns no `stale` flag.
 3. **One entry per pollutant**, newest value among its sensors, with averaging shown.
+4. **Query:** `LEFT JOIN LATERAL (... ORDER BY measured_at DESC LIMIT 1)` per sensor, then `DISTINCT ON (p.code)` per pollutant, ordered by `measured_at DESC NULLS LAST, averaging NULLS LAST, s.id`. Cost stays at one index row per sensor however long the history grows.
+5. **Data access:** `CurrentValueRepository` with `JdbcClient`, mapping rows to a record (`numeric` → `BigDecimal`, `timestamptz` → `Instant`, enums cast to text). No `Measurement` entity.
+6. **Package:** `pl.powair.measurement` (controller, service, repository, DTOs); F3 history goes there too. It reuses `StationRepository` and `StationNotFoundException`.
+7. **404:** `stations.existsById(id)` first, then the query, in one read-only transaction; an existing station without sensors gives `pollutants: []`.
+8. **Frontend kept simple (2026-12-05, after the first version):** the source label is in every row instead of one shared line; the section fetches its own data; on the station list, a plain debounce hook, a plain checkbox, no list animation, and no special panels for broken links (filters stay in the URL, and the dimming while loading stays).
+
+## Session check (2026-12-05, local database)
+
+- Kossutha (id 128): 18 entries; 7 with values from the 15:00Z import, all `1g`, `live_api`; 11 manual-only pollutants with only `null`s. PM10 and PM2.5 each have an hourly and a manual sensor; the hourly value wins.
+- `measuredAt` `2026-12-05T15:00:00Z` for GIOŚ `16:00` CET, shown as `16:00` in the browser.
+- `999999` → 404, `abc` → 400, both `application/problem+json`; the path is in `/v3/api-docs`.
+- `EXPLAIN ANALYZE`: `Index Scan Backward using uq_measurements_sensor_time`, one per sensor (20 loops), 0.7 ms.
+- Stale: Sosnowiec, ul. Lubelska (id 132), NO and NOx last at 4 Dec 23:00 local: "Stale" badge, muted value, "18 h ago" emphasised.
+- 375 px (DevTools emulation): `scrollWidth` 375 on the station and list pages, "All stations" link 44 px. Headless screenshots at `--window-size=375` are cropped from a wider window, so they look clipped on every page; use emulation instead.
+- Error: with `/current` blocked, a focus refetch fails after the retries and only the section shows "Couldn't load current values" with "Try again"; the rest of the page stays. "Try again" restores the rows once the request is unblocked.
+- Not timed live: the 5-minute `refetchInterval` and the 1-minute age ticker (set in `useCurrentAirQuality` and `useNow(60_000)`).
+
 
 ## Notes and gotchas
 
@@ -110,9 +127,9 @@ PA-05 fills `measurements` every hour, but nobody can see them. This ticket puts
 
 ## Definition of Done
 
-- [ ] All acceptance criteria ticked.
+- [x] All acceptance criteria ticked.
 - [ ] Backend reviewed with Claude, and every finding either fixed or explicitly accepted.
-- [ ] No new dependency (none expected on either side).
-- [ ] `docs/schema.dbml` and `V1__init.sql` unchanged.
-- [ ] DoD F2 boxes ticked in `docs/DoD.md`.
+- [x] No new dependency (none added: `pom.xml` and `package.json` unchanged).
+- [x] `docs/schema.dbml` and `V1__init.sql` unchanged.
+- [x] DoD F2 boxes ticked in `docs/DoD.md`.
 - [ ] Merged to `main` from `feature/current-air-quality`.
