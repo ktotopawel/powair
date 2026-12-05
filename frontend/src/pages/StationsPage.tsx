@@ -266,10 +266,11 @@ function Results({
 
   return (
     <ul
+      key={query.dataUpdatedAt}
       aria-busy={query.isPlaceholderData}
-      className={`divide-y divide-rule border-y border-rule bg-paper sm:rounded-lg sm:border ${
-        query.isPlaceholderData ? 'opacity-60' : ''
-      } -mx-4 sm:mx-0`}
+      className={`-mx-4 divide-y divide-rule border-y border-rule bg-paper motion-safe:animate-[list-in_220ms_ease-out] sm:mx-0 sm:rounded-lg sm:border ${
+        query.isPlaceholderData ? 'opacity-40 transition-opacity' : ''
+      }`}
     >
       {page.content.map((station) => (
         <StationRow key={station.id} station={station} />

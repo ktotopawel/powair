@@ -55,6 +55,7 @@ export function useStations(filters: StationFilters) {
     queryKey: ['stations', filters],
     queryFn: ({ signal }) => getJson<PageResponse<StationSummary>>(stationsUrl(filters), signal),
     placeholderData: keepPreviousData,
+    staleTime: 30_000,
   })
 }
 
