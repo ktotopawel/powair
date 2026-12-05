@@ -61,6 +61,7 @@ Nothing checks a pull request today except the Claude review. `./mvnw test`, `np
 2. **No CD:** CI only. Images are built locally with `docker compose up --build`.
 3. **Merge gate:** `backend` and `frontend` are required status checks on `main`.
 4. **Config without `.env`:** non-secret names (database names) get defaults in `application.properties`; secrets don't. Rejected: a test-only override (every new test base would have to remember it) and copying `.env.example` in CI (a fresh local clone would still fail).
+5. **Lint warnings fail the build:** `npm run lint` is `oxlint --deny-warnings`, locally and in CI. Without it oxlint exits 0 on warnings and only `react/rules-of-hooks` (configured as `error`) would block a merge.
 
 ## Notes and gotchas
 
