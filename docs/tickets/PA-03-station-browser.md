@@ -113,3 +113,13 @@ PA-01 filled `stations`, `pollutants` and `sensors`, but nothing shows them yet.
 - [ ] Code reviewed with Claude (checked against these acceptance criteria), and every finding either fixed or explicitly accepted.
 - [ ] No new dependency without a written reason in the PR description.
 - [ ] `docs/schema.dbml` updated in the same commit as the `unaccent` change.
+
+## Follow-up: Spring Security (revisit before F4)
+
+The `SecurityFilterChain` in `config/SecurityConfig.java` is a deliberately minimal placeholder: public `GET /api/stations/**`, health and Swagger, everything else `401`. Before or as part of F4 (registration and login), come back to it and decide:
+
+- token type and how it is issued and checked (F4: "Private endpoints return 401 without a valid token"),
+- `SessionCreationPolicy.STATELESS` and disabling CSRF, form login and HTTP Basic, which are still Spring's defaults,
+- removing the generated default user and password (`UserDetailsServiceAutoConfiguration`),
+- `401`/`403` bodies as `ProblemDetail`, like the rest of the API,
+- tests for the final rules, replacing `SecurityConfigTest`.
