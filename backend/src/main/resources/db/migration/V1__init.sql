@@ -1,3 +1,5 @@
+CREATE EXTENSION unaccent;
+
 CREATE TYPE source_type AS ENUM ('archive', 'live_api');
 
 CREATE TYPE comparison_operator AS ENUM ('gt', 'gte', 'lt', 'lte');
@@ -16,9 +18,9 @@ CREATE TABLE stations (
     id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     external_id integer UNIQUE,
     code        varchar(50) UNIQUE,
-    name        varchar(200) NOT NULL,
-    city        varchar(100),
-    voivodeship varchar(100),
+    name        varchar(200) COLLATE "pl-PL-x-icu" NOT NULL,
+    city        varchar(100) COLLATE "pl-PL-x-icu",
+    voivodeship varchar(100) COLLATE "pl-PL-x-icu",
     street      varchar(200),
     latitude    numeric(9, 6) CHECK (latitude BETWEEN -90 AND 90),
     longitude   numeric(9, 6) CHECK (longitude BETWEEN -180 AND 180),

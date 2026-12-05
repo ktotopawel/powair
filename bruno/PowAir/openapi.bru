@@ -1,0 +1,19 @@
+meta {
+  name: OpenAPI spec
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/v3/api-docs
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Swagger UI: {{baseUrl}}/swagger-ui/index.html
+}

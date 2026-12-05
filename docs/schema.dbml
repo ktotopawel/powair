@@ -1,5 +1,6 @@
 Project PowAir {
   database_type: 'PostgreSQL'
+  Note: 'Requires the unaccent extension (diacritic-insensitive station search).'
 }
 
 Enum source_type {
@@ -32,9 +33,9 @@ Table stations {
   id           integer [pk, increment]
   external_id  integer [unique, note: 'GIOŚ numeric station id']
   code         varchar(50) [unique, note: 'GIOŚ station code, e.g. SlKatoKossut']
-  name         varchar(200) [not null]
-  city         varchar(100)
-  voivodeship  varchar(100)
+  name         varchar(200) [not null, note: 'COLLATE "pl-PL-x-icu" (Polish sort order)']
+  city         varchar(100) [note: 'COLLATE "pl-PL-x-icu"']
+  voivodeship  varchar(100) [note: 'COLLATE "pl-PL-x-icu"']
   street       varchar(200)
   latitude     numeric(9,6) [note: 'CHECK -90..90']
   longitude    numeric(9,6) [note: 'CHECK -180..180']

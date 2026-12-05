@@ -1,0 +1,28 @@
+meta {
+  name: Stations (filtered)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/stations?voivodeship=śląskie&city=katowice&q=kossutha&includeInactive=true
+  body: none
+  auth: none
+}
+
+params:query {
+  voivodeship: śląskie
+  city: katowice
+  q: kossutha
+  includeInactive: true
+}
+
+assert {
+  res.status: eq 200
+  res.body.content: isArray
+}
+
+docs {
+  Filters combine with AND. q and city ignore case and Polish diacritics (lodz finds Łódź);
+  voivodeship is an exact match that ignores case. Needs a synced ŚLĄSKIE to return rows.
+}

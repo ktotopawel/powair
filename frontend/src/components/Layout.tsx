@@ -1,16 +1,16 @@
 import { Link, NavLink, Outlet } from 'react-router'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center rounded-md px-3 text-sm font-medium ${
-    isActive ? 'bg-sky-100 text-sky-900' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+  `flex min-h-11 items-center rounded-md px-3 text-sm font-semibold ${
+    isActive ? 'bg-spruce-soft text-spruce-dark' : 'text-muted hover:bg-haze hover:text-ink'
   }`
 
 export function Layout() {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <Link to="/" className="text-lg font-semibold tracking-tight text-sky-700">
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-rule bg-paper">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2">
+          <Link to="/" className="flex min-h-11 items-center text-lg font-bold tracking-tight text-spruce">
             PowAir
           </Link>
           <nav className="flex gap-1">
@@ -21,18 +21,18 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10">
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-4 text-xs text-slate-500">
+      <footer className="border-t border-rule bg-paper">
+        <div className="mx-auto max-w-5xl px-4 py-4 text-xs text-muted">
           Data source:{' '}
           <a
             href="https://powietrze.gios.gov.pl/"
             target="_blank"
             rel="noreferrer"
-            className="font-medium text-slate-700 underline underline-offset-2 hover:text-sky-700"
+            className="font-semibold text-ink underline underline-offset-2 hover:text-spruce"
           >
             Główny Inspektorat Ochrony Środowiska (GIOŚ)
           </a>
