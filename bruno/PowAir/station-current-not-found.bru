@@ -1,0 +1,17 @@
+meta {
+  name: Station current air quality (404)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/stations/999999/current
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+  res.headers["content-type"]: contains application/problem+json
+  res.body.status: eq 404
+}

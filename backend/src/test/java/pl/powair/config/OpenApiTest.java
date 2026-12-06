@@ -28,6 +28,7 @@ class OpenApiTest {
                 .andExpect(jsonPath("$.paths['/api/stations'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/stations/{id}'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/stations/voivodeships'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/stations/{id}/current'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/stations'].get.parameters[*].name")
                         .value(hasItems("page", "size", "q", "city", "voivodeship", "includeInactive")))
                 .andExpect(jsonPath("$.paths['/api/stations'].get.parameters[?(@.name == 'size')].schema.maximum")

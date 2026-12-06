@@ -1,23 +1,18 @@
-const FORMULA_PARTS = /(\d+(?:\.\d+)?)|(\D+)/g
-
 export function Formula({ code }: { code: string }) {
-  const parts = [...code.matchAll(FORMULA_PARTS)]
+  const parts = code.split(/(\d+(?:\.\d+)?)/)
   return (
     <span>
-      {parts.map(([part, digits], index) =>
-        digits && index > 0 ? <sub key={index}>{part}</sub> : <span key={index}>{part}</span>,
-      )}
+      {parts.map((part, index) => (index % 2 === 1 ? <sub key={index}>{part}</sub> : part))}
     </span>
   )
 }
 
 export function Unit({ unit }: { unit: string }) {
-  const match = /^(.*?m)([23])$/.exec(unit)
-  if (!match) return <span>{unit}</span>
+  if (!unit.endsWith('m3')) return <span>{unit}</span>
   return (
     <span>
-      {match[1]}
-      <sup>{match[2]}</sup>
+      {unit.slice(0, -1)}
+      <sup>3</sup>
     </span>
   )
 }

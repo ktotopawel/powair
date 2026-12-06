@@ -12,10 +12,10 @@ Anything that is not on this list goes to [ideas.md](ideas.md), not into code.
 - [ ] Empty results show a message
 
 ### F2. Current air quality at a station (public)
-- [ ] Latest value per pollutant with unit and timestamp
-- [ ] Data age ("3 h ago") and source label ("GIOŚ, unverified data")
-- [ ] Missing value shows "no data", never 0
-- [ ] Data older than 6 h is visibly marked stale
+- [x] Latest value per pollutant with unit and timestamp
+- [x] Data age ("3 h ago") and source label ("GIOŚ, unverified data")
+- [x] Missing value shows "no data", never 0
+- [x] Data older than 6 h is visibly marked stale
 
 ### F3. Measurement history with chart (public)
 - [ ] Pick station, pollutant and date range; line chart and table

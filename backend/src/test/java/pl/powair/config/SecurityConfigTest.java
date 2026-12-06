@@ -7,6 +7,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.powair.common.PageResponse;
+import pl.powair.measurement.CurrentAirQualityController;
+import pl.powair.measurement.CurrentAirQualityService;
+import pl.powair.measurement.dto.CurrentAirQuality;
 import pl.powair.station.StationController;
 import pl.powair.station.StationService;
 
@@ -19,7 +22,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(StationController.class)
+@WebMvcTest({StationController.class, CurrentAirQualityController.class})
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
 
@@ -29,6 +32,9 @@ class SecurityConfigTest {
     @MockitoBean
     private StationService service;
 
+    @MockitoBean
+    private CurrentAirQualityService currentAirQuality;
+
     @Test
     void stationEndpointsArePublic() throws Exception {
         when(service.search(any(), any(), any(), anyBoolean(), anyInt(), anyInt()))
@@ -37,6 +43,13 @@ class SecurityConfigTest {
 
         mvc.perform(get("/api/stations")).andExpect(status().isOk());
         mvc.perform(get("/api/stations/voivodeships")).andExpect(status().isOk());
+    }
+
+    @Test
+    void currentAirQualityIsPublic() throws Exception {
+        when(currentAirQuality.forStation(128)).thenReturn(new CurrentAirQuality(128, List.of()));
+
+        mvc.perform(get("/api/stations/128/current")).andExpect(status().isOk());
     }
 
     @Test
